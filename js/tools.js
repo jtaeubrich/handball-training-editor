@@ -4,6 +4,12 @@
   // State is shared with the editor; dependencies provide explicit actions and controls.
   function createTools(editorState, deps) {
     function setTool(t, button=null) {
+      if (editorState.drawing &&
+          !deps.isMultiPointPath(editorState.drawing) &&
+          t !== editorState.tool) {
+        deps.finalizePendingDrawing();
+      }
+
       deps.resetMultiPathHistory();
       if (editorState.drawing && deps.isMultiPointPath(editorState.drawing) && t !== editorState.drawing.type) {
         editorState.drawing = null;

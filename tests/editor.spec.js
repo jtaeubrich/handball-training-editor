@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 const emptyProject = {
-  version: 89,
+  version: 108,
   canvas: { width: 820, height: 820 },
   court: {
     mode: 'half',
@@ -275,6 +275,51 @@ test('browser without file picker downloads under the loaded name and explains t
   await page.locator('#jsonSaveBtn').click();
   expect((await download).suggestedFilename()).toBe('abwehrtraining.json');
   await expect(page.locator('#status')).toContainText('Speicherort in den Browser-Einstellungen');
+});
+
+test('iOS-style pointer cancellation preserves a completed complex path when switching tools', async ({ page }) => {
+  await page.evaluate(() => {
+    // Activate the complex run variant without depending on desktop/mobile menu layout.
+    document.querySelector('.tool[data-tool="complexRun"]').click();
+
+    const canvas = document.querySelector('#c');
+    const rect = canvas.getBoundingClientRect();
+    const point = (type, x, y) => new PointerEvent(type, {
+      bubbles:true,
+      cancelable:true,
+      pointerId:41,
+      pointerType:'touch',
+      isPrimary:true,
+      clientX:rect.left + x,
+      clientY:rect.top + y
+    });
+
+    canvas.dispatchEvent(point('pointerdown', 180, 260));
+    canvas.dispatchEvent(point('pointermove', 360, 340));
+
+    // Reproduces the Safari/PWA interruption seen when leaving the canvas
+    // for the mobile tool sheet.
+    canvas.dispatchEvent(point('pointercancel', 360, 340));
+
+    // Switching tools must not discard the just completed path.
+    document.querySelector('.tool[data-tool="passCurve"]').click();
+  });
+
+  await page.locator('#jsonSaveBtn').click();
+  await expect(page.locator('#status')).toContainText('Projekt gespeichert');
+
+  const saved = await page.evaluate(() => {
+    const raw = window.__fileTestState.writes.at(-1);
+    return raw ? JSON.parse(raw) : null;
+  });
+
+  expect(saved).not.toBeNull();
+  const complexRuns = saved.objects.filter(o => o.kind === 'path' && o.type === 'complexRun');
+  expect(complexRuns).toHaveLength(1);
+  expect(Math.hypot(
+    complexRuns[0].x2 - complexRuns[0].x1,
+    complexRuns[0].y2 - complexRuns[0].y1
+  )).toBeGreaterThan(6);
 });
 
 test('feeder uses attacker blue and remains fully filled', async ({ page }) => {

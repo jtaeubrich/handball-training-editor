@@ -110,6 +110,34 @@
       deps.draw();
     }
 
+    function finalizePendingDrawing() {
+      const drawing = editorState.drawing;
+      if (!drawing || deps.isMultiPointPath(drawing)) return false;
+
+      let shouldKeep = false;
+      if (drawing.kind === 'freehand') {
+        shouldKeep = Array.isArray(drawing.points) &&
+          drawing.points.length >= 2 &&
+          deps.polylineLength(drawing.points) > 6;
+      } else if (drawing.kind === 'path') {
+        shouldKeep = Math.hypot(
+          (+drawing.x2 || 0) - (+drawing.x1 || 0),
+          (+drawing.y2 || 0) - (+drawing.y1 || 0)
+        ) > 6;
+      }
+
+      if (shouldKeep) {
+        editorState.objects.push(drawing);
+        deps.setSingleSelection(editorState.objects.length - 1);
+        deps.commit();
+      }
+
+      editorState.drawing = null;
+      deps.updateProperties();
+      deps.draw();
+      return shouldKeep;
+    }
+
     function updateSelectedLabelOffsetFromEvent(e, doCommit=false) {
       if (editorState.selected < 0) return;
       const o = editorState.objects[editorState.selected];
@@ -547,36 +575,13 @@
         }
 
         if (editorState.drawing) {
-          if (editorState.drawing.kind === 'freehand') {
-            if (Array.isArray(editorState.drawing.points) && editorState.drawing.points.length >= 2) {
-              editorState.objects.push(editorState.drawing);
-              deps.setSingleSelection(editorState.objects.length - 1);
-              deps.commit();
-            }
-            editorState.drawing = null;
-            deps.updateProperties();
-            deps.draw();
-            return;
-          }
-
           if (deps.isMultiPointPath(editorState.drawing)) {
-              deps.draw();
+            deps.draw();
             deps.drawObject(deps.ctx, editorState.drawing, false);
             return;
           }
 
-          const dx = editorState.drawing.x2-editorState.drawing.x1;
-          const dy = editorState.drawing.y2-editorState.drawing.y1;
-
-          if (Math.hypot(dx,dy) > 6) {
-            editorState.objects.push(editorState.drawing);
-            deps.setSingleSelection(editorState.objects.length - 1);
-            deps.commit();
-          }
-
-          editorState.drawing = null;
-          deps.updateProperties();
-          deps.draw();
+          finalizePendingDrawing();
           return;
         }
 
@@ -599,11 +604,13 @@
         editorState.dragging = false;
         editorState.groupDragLast = null;
 
-        // Do not leave an interrupted freehand or ordinary path active.
-        // Multi-point paths are intentionally preserved because they are built
-        // through separate taps and can be continued after an interruption.
+        // Safari/iOS can emit pointercancel when the user leaves the canvas for
+        // the tool sheet. A sufficiently long ordinary/complex path is already
+        // a valid drawing at that point and must be committed, not discarded.
+        // Multi-point paths remain pending because they are built through taps.
         if (editorState.drawing && !deps.isMultiPointPath(editorState.drawing)) {
-          editorState.drawing = null;
+          finalizePendingDrawing();
+          return;
         }
 
         deps.updateProperties();
@@ -681,7 +688,15 @@
       });
     }
 
-    return { install, deleteSelected, getRotationHandle, undoMultiPath, redoMultiPath, resetMultiPathHistory };
+    return {
+      install,
+      deleteSelected,
+      getRotationHandle,
+      undoMultiPath,
+      redoMultiPath,
+      resetMultiPathHistory,
+      finalizePendingDrawing
+    };
   }
 
   global.HandballInteractions = { createInteractions };

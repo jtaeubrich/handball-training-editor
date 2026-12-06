@@ -644,7 +644,11 @@
       });
     }
 
-    return { install, closePanels:closeMobilePanels };
+    return {
+      install,
+      closePanels:closeMobilePanels,
+      resetTouchGestureState
+    };
   }
 
   global.HandballMobile = { createMobile };

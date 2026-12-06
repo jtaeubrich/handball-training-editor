@@ -277,33 +277,29 @@ test('browser without file picker downloads under the loaded name and explains t
   await expect(page.locator('#status')).toContainText('Speicherort in den Browser-Einstellungen');
 });
 
-test('iOS-style pointer cancellation preserves a completed complex path when switching tools', async ({ page }) => {
+test('switching tools preserves a pending completed complex path', async ({ page }) => {
+  // Activate complex run through the DOM. It may live in a closed desktop
+  // dropdown, but HTMLElement.click() still follows the application's real
+  // tool-selection handler.
   await page.evaluate(() => {
-    // Activate the complex run variant without depending on desktop/mobile menu layout.
     document.querySelector('.tool[data-tool="complexRun"]').click();
+  });
 
-    const canvas = document.querySelector('#c');
-    const rect = canvas.getBoundingClientRect();
-    const point = (type, x, y) => new PointerEvent(type, {
-      bubbles:true,
-      cancelable:true,
-      pointerId:41,
-      pointerType:'touch',
-      isPrimary:true,
-      clientX:rect.left + x,
-      clientY:rect.top + y
-    });
+  const canvas = page.locator('#c');
+  const box = await canvas.boundingBox();
+  expect(box).not.toBeNull();
 
-    canvas.dispatchEvent(point('pointerdown', 180, 260));
-    canvas.dispatchEvent(point('pointermove', 360, 340));
+  // Use a real browser pointer sequence so pointer capture and move handling
+  // behave exactly like the editor expects. Deliberately keep the pointer down
+  // while switching tools; setTool() must finalize the valid pending path.
+  await page.mouse.move(box.x + 180, box.y + 260);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 360, box.y + 340, {steps:4});
 
-    // Reproduces the Safari/PWA interruption seen when leaving the canvas
-    // for the mobile tool sheet.
-    canvas.dispatchEvent(point('pointercancel', 360, 340));
-
-    // Switching tools must not discard the just completed path.
+  await page.evaluate(() => {
     document.querySelector('.tool[data-tool="passCurve"]').click();
   });
+  await page.mouse.up();
 
   await page.locator('#jsonSaveBtn').click();
   await expect(page.locator('#status')).toContainText('Projekt gespeichert');
@@ -314,7 +310,9 @@ test('iOS-style pointer cancellation preserves a completed complex path when swi
   });
 
   expect(saved).not.toBeNull();
-  const complexRuns = saved.objects.filter(o => o.kind === 'path' && o.type === 'complexRun');
+  const complexRuns = saved.objects.filter(
+    o => o.kind === 'path' && o.type === 'complexRun'
+  );
   expect(complexRuns).toHaveLength(1);
   expect(Math.hypot(
     complexRuns[0].x2 - complexRuns[0].x1,

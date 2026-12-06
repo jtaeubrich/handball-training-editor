@@ -152,10 +152,12 @@
         editorState.groupDragLast = null;
         editorState.selectionRect = null;
 
-        // A normal single-point path/freehand interaction that was interrupted by
-        // Safari must not stay half-open and block future taps.
+        // Safari/mobile browsers may interrupt the active canvas pointer when
+        // focus/visibility changes or when browser chrome takes over. A valid
+        // ordinary/complex path must be committed just like on pointerup.
         if (editorState.drawing && !deps.isMultiPointPath(editorState.drawing)) {
-          editorState.drawing = null;
+          deps.finalizePendingDrawing();
+          return;
         }
 
         deps.updateProperties();

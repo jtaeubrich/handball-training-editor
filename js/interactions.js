@@ -230,7 +230,12 @@
         if (e.pointerType === 'touch' && editorState.touchGestureSuppressEditor) return;
 
         if (!deps.isMultiPointPath(editorState.tool)) {
-          deps.canvas.setPointerCapture(e.pointerId);
+          try {
+            deps.canvas.setPointerCapture(e.pointerId);
+          } catch (_) {
+            // Browsers may reject capture for cancelled/synthetic pointers.
+            // Drawing can continue without capture; cleanup paths handle loss.
+          }
         }
         const p = pos(e);
         deps.setActiveCell(deps.cellIndexAtPoint(p.x, p.y), false);

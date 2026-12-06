@@ -320,6 +320,49 @@ test('switching tools preserves a pending completed complex path', async ({ page
   )).toBeGreaterThan(6);
 });
 
+test('mobile cleanup preserves a pending complex path before a tool switch', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.evaluate(() => {
+    document.querySelector('.tool[data-tool="complexRun"]').click();
+    const canvas = document.querySelector('#c');
+    const rect = canvas.getBoundingClientRect();
+
+    const dispatch = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, {
+      bubbles:true,
+      cancelable:true,
+      pointerId:71,
+      pointerType:'touch',
+      isPrimary:true,
+      clientX:rect.left + x,
+      clientY:rect.top + y
+    }));
+
+    dispatch('pointerdown', 120, 220);
+    dispatch('pointermove', 280, 300);
+
+    // Mobile cleanup can be triggered by Safari/browser focus or visibility
+    // transitions. The active touch must still result in a committed path.
+    window.dispatchEvent(new Event('blur'));
+
+    document.querySelector('.tool[data-tool="passCurve"]').click();
+  });
+
+  await page.locator('#jsonSaveBtn').click();
+  await expect(page.locator('#status')).toContainText('Projekt gespeichert');
+
+  const saved = await page.evaluate(() => {
+    const raw = window.__fileTestState.writes.at(-1);
+    return raw ? JSON.parse(raw) : null;
+  });
+
+  expect(saved).not.toBeNull();
+  const complexRuns = saved.objects.filter(
+    o => o.kind === 'path' && o.type === 'complexRun'
+  );
+  expect(complexRuns).toHaveLength(1);
+});
+
 test('feeder uses attacker blue and remains fully filled', async ({ page }) => {
   await page.locator('.tool[data-tool="feeder"]').first().evaluate(button => button.click());
   await page.locator('#c').click({ position: { x: 250, y: 250 } });

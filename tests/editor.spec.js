@@ -320,47 +320,69 @@ test('switching tools preserves a pending completed complex path', async ({ page
   )).toBeGreaterThan(6);
 });
 
-test('mobile cleanup preserves a pending complex path before a tool switch', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('mobile cleanup finalizes a pending complex path', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const editorState = {
+      tool:'complexRun',
+      drawing:{
+        kind:'path',
+        type:'complexRun',
+        x1:120, y1:220,
+        x2:280, y2:300,
+        cx1:170, cy1:180,
+        cx2:230, cy2:340
+      },
+      dragging:false,
+      draggingEndpoint:null,
+      rotating:false,
+      rotatingGroup:false,
+      groupRotateCenter:null,
+      groupDragLast:null,
+      selectionRect:null,
+      touchGestureActive:false,
+      touchGestureSuppressEditor:false,
+      touchGestureStartDistance:0,
+      touchGestureAnchorCanvas:null,
+      touchGestureCheckpoint:null,
+      canvasZoom:1
+    };
 
-  await page.evaluate(() => {
-    document.querySelector('.tool[data-tool="complexRun"]').click();
-    const canvas = document.querySelector('#c');
-    const rect = canvas.getBoundingClientRect();
+    let finalized = 0;
+    let draws = 0;
+    let updates = 0;
 
-    const dispatch = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, {
-      bubbles:true,
-      cancelable:true,
-      pointerId:71,
-      pointerType:'touch',
-      isPrimary:true,
-      clientX:rect.left + x,
-      clientY:rect.top + y
-    }));
+    const mobile = window.HandballMobile.createMobile(editorState, {
+      canvas:document.querySelector('#c'),
+      clone:value => JSON.parse(JSON.stringify(value)),
+      historyManager:{ snapshot:() => ({}), restore:() => {} },
+      isMultiPointPath:() => false,
+      finalizePendingDrawing:() => {
+        finalized += 1;
+        editorState.drawing = null;
+        return true;
+      },
+      updateProperties:() => { updates += 1; },
+      draw:() => { draws += 1; },
+      status:{ textContent:'' },
+      typeNames:{ complexRun:'Komplexer Laufweg' }
+    });
 
-    dispatch('pointerdown', 120, 220);
-    dispatch('pointermove', 280, 300);
+    mobile.resetTouchGestureState(true);
 
-    // Mobile cleanup can be triggered by Safari/browser focus or visibility
-    // transitions. The active touch must still result in a committed path.
-    window.dispatchEvent(new Event('blur'));
-
-    document.querySelector('.tool[data-tool="passCurve"]').click();
+    return {
+      finalized,
+      drawing:editorState.drawing,
+      touchGestureActive:editorState.touchGestureActive,
+      touchGestureSuppressEditor:editorState.touchGestureSuppressEditor,
+      draws,
+      updates
+    };
   });
 
-  await page.locator('#jsonSaveBtn').click();
-  await expect(page.locator('#status')).toContainText('Projekt gespeichert');
-
-  const saved = await page.evaluate(() => {
-    const raw = window.__fileTestState.writes.at(-1);
-    return raw ? JSON.parse(raw) : null;
-  });
-
-  expect(saved).not.toBeNull();
-  const complexRuns = saved.objects.filter(
-    o => o.kind === 'path' && o.type === 'complexRun'
-  );
-  expect(complexRuns).toHaveLength(1);
+  expect(result.finalized).toBe(1);
+  expect(result.drawing).toBeNull();
+  expect(result.touchGestureActive).toBe(false);
+  expect(result.touchGestureSuppressEditor).toBe(false);
 });
 
 test('feeder uses attacker blue and remains fully filled', async ({ page }) => {

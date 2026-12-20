@@ -142,7 +142,14 @@ test('importing Custom Design changes only active cell, never existing logo, obj
   await page.locator('#activeCellSelect').selectOption('0');
   await expect(page.locator('#courtTheme')).toHaveValue('orange');
   await page.locator('#activeCellSelect').selectOption('1');
-  await expect(page.locator('#customDesignName')).toHaveValue('Gegnerdesign');
+  const checkpoint=await fullProject(page);
+  expect({
+    activeCell:checkpoint.layout.activeCell,
+    firstName:checkpoint.cellCourts[0].customDesignName,
+    secondName:checkpoint.cellCourts[1].customDesignName,
+    uiName:await page.locator('#customDesignName').inputValue(),
+    theme:await page.locator('#courtTheme').inputValue()
+  }).toEqual({activeCell:1,firstName:'Mein Design',secondName:'Gegnerdesign',uiName:'Gegnerdesign',theme:'custom'});
 
   // Standalone design documents must not be interpreted as whole projects.
   const snapshot=await fullProject(page);

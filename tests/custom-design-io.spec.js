@@ -142,6 +142,9 @@ test('importing Custom Design changes only active cell, never existing logo, obj
   await page.locator('#activeCellSelect').selectOption('0');
   await expect(page.locator('#courtTheme')).toHaveValue('orange');
   await page.locator('#activeCellSelect').selectOption('1');
+  // Programmatic select-option updates can skip a change event after the selector
+  // has been reconstructed; explicitly exercise the normal change handler.
+  await page.locator('#activeCellSelect').dispatchEvent('change');
   const checkpoint=await fullProject(page);
   expect({
     activeCell:checkpoint.layout.activeCell,

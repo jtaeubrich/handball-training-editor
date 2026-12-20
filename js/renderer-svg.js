@@ -629,7 +629,7 @@
   </g>
   <line x1="${cx-12}" y1="${goalY+7*scale}" x2="${cx+12}" y2="${goalY+7*scale}" stroke="${colors.sevenLine || colors.line}" stroke-width="3"/>
   <line x1="${cx-7}" y1="${goalY+4*scale}" x2="${cx+7}" y2="${goalY+4*scale}" stroke="${colors.fourLine || colors.line}" stroke-width="3"/>
-  <rect x="${cx-goalW/2}" y="${goalY-18}" width="${goalW}" height="18" fill="${colors.goalFill || '#ffffff'}" stroke="${colors.goal}" stroke-width="4"/>
+  <rect x="${cx-goalW/2}" y="${goalY-18}" width="${goalW}" height="18" fill="${colors.goalFill || 'white'}" stroke="${colors.goal}" stroke-width="4"/>
   ${rotateClose}`;
         return s;
       }
@@ -716,8 +716,8 @@
   <line x1="${right-7*scale}" y1="${cy-12}" x2="${right-7*scale}" y2="${cy+12}" stroke="${colors.sevenLine || colors.line}" stroke-width="3"/>
   <line x1="${left+4*scale}" y1="${cy-7}" x2="${left+4*scale}" y2="${cy+7}" stroke="${colors.fourLine || colors.line}" stroke-width="3"/>
   <line x1="${right-4*scale}" y1="${cy-7}" x2="${right-4*scale}" y2="${cy+7}" stroke="${colors.fourLine || colors.line}" stroke-width="3"/>
-  <rect x="${left-18}" y="${cy-goalW/2}" width="18" height="${goalW}" fill="${colors.goalFill || '#ffffff'}" stroke="${colors.goal}" stroke-width="4"/>
-  <rect x="${right}" y="${cy-goalW/2}" width="18" height="${goalW}" fill="${colors.goalFill || '#ffffff'}" stroke="${colors.goal}" stroke-width="4"/>
+  <rect x="${left-18}" y="${cy-goalW/2}" width="18" height="${goalW}" fill="${colors.goalFill || 'white'}" stroke="${colors.goal}" stroke-width="4"/>
+  <rect x="${right}" y="${cy-goalW/2}" width="18" height="${goalW}" fill="${colors.goalFill || 'white'}" stroke="${colors.goal}" stroke-width="4"/>
   ${rotateClose}`;
     }
 

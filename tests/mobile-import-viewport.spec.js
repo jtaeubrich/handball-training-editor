@@ -13,6 +13,23 @@ const design={
   sectorOpacityPercent:100,gridVisible:false
 };
 
+async function storedObjects(page) {
+  // Obtain the public project snapshot instead of reading private editor internals.
+  await page.evaluate(()=>{
+    window.__mobilePanExports=[];
+    window.showSaveFilePicker=async options=>({
+      name:options.suggestedName,
+      createWritable:async()=>({
+        write:async blob=>window.__mobilePanExports.push(JSON.parse(await blob.text())),
+        close:async()=>{}
+      })
+    });
+  });
+  await page.locator('#jsonSaveBtn').evaluate(button=>button.click());
+  await expect.poll(()=>page.evaluate(()=>window.__mobilePanExports.length)).toBe(1);
+  return page.evaluate(()=>JSON.stringify(window.__mobilePanExports[0].objects));
+}
+
 test.describe('mobile Custom Design return and view movement',()=>{
   test.use({viewport:{width:390,height:844}});
 
@@ -67,12 +84,10 @@ test.describe('mobile Custom Design return and view movement',()=>{
     const before=await page.evaluate(()=>{
       const main=document.querySelector('main');
       main.scrollTop=0;main.scrollLeft=0;
-      return {
-        height:main.scrollHeight,viewport:main.clientHeight,
-        objects:JSON.stringify(window.__editorState.objects)
-      };
+      return {height:main.scrollHeight,viewport:main.clientHeight};
     });
     expect(before.height).toBeGreaterThan(before.viewport+50);
+    const beforeObjects=await storedObjects(page);
 
     const r=await page.locator('#c').boundingBox();
     expect(r).not.toBeNull();
@@ -85,12 +100,9 @@ test.describe('mobile Custom Design return and view movement',()=>{
         pointerId:41,clientX:x,clientY
       });
     }
-    const after=await page.evaluate(()=>({
-      scrollTop:document.querySelector('main').scrollTop,
-      objects:JSON.stringify(window.__editorState.objects)
-    }));
-    expect(after.scrollTop).toBeGreaterThan(50);
-    expect(after.objects).toBe(before.objects);
+    const afterScroll=await page.locator('main').evaluate(el=>el.scrollTop);
+    expect(afterScroll).toBeGreaterThan(50);
+    expect(await storedObjects(page)).toBe(beforeObjects);
     await page.locator('#mobileSelectBtn').click();
     await expect(page.locator('#mobilePanBtn')).toHaveAttribute('aria-pressed','false');
     await expect(page.locator('#mobileSelectBtn')).toHaveClass(/active/);

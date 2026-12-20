@@ -112,6 +112,14 @@
   .court-palette-fields h5 { margin:10px 0 5px; font-size:12px; color:#334155; }
   .court-palette-fields h5:first-child { margin-top:0; }
   .court-palette-fields p { margin:6px 0; color:#64748b; font-size:11px; }
+  .court-design-actions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+    margin:4px 0 12px;padding:9px 0 11px;border-bottom:1px solid #cbd5e1; }
+  .court-design-actions label { grid-column:1/-1;display:grid;gap:4px;font-weight:600; }
+  .court-design-actions input[type=text] { width:100%;box-sizing:border-box;padding:8px;
+    border:1px solid #aeb8c2;border-radius:6px;min-height:36px;font-size:13px; }
+  .court-design-actions button { min-height:38px;white-space:normal;line-height:1.2;font-size:12px; }
+  .court-design-actions .court-design-status { grid-column:1/-1;min-height:15px;
+    color:#475569;font-size:11px; }
   .court-color-row { display:grid; grid-template-columns:minmax(110px,1fr) 40px 90px 125px;
     gap:6px; align-items:center; padding:5px 0; border-top:1px solid #edf2f7; }
   .court-color-row label { font-size:12px; font-weight:550; }
@@ -1035,7 +1043,7 @@
 
 <div id="mobileSettingsSheet" class="mobile-settings-sheet">
   <div class="tool-sheet-header">
-    <span>Einstellungen · v112</span>
+    <span>Einstellungen · v113</span>
     <button id="mobileSettingsClose" class="tool-sheet-close" aria-label="Schließen">×</button>
   </div>
 
@@ -1079,7 +1087,14 @@
         </label>
         <details id="mCustomCourtSectorColors" class="court-custom-colors mobile-settings-wide" aria-label="Eigene Spielfeldfarben" hidden>
           <summary>Alle Feldfarben bearbeiten (HEX / RGB)</summary>
-          <div class="court-palette-fields" id="mCustomCourtPaletteFields"></div>
+          <div class="court-palette-fields" id="mCustomCourtPaletteFields">
+            <div class="court-design-actions">
+              <label>Designname <input id="mCustomDesignName" type="text" maxlength="60" value="Mein Design" autocomplete="off"></label>
+              <button id="mCustomDesignSaveBtn" type="button">Design als JSON speichern</button>
+              <button id="mCustomDesignLoadBtn" type="button">Design aus JSON laden</button>
+              <output class="court-design-status" id="mCustomDesignStatus" role="status" aria-live="polite"></output>
+            </div>
+          </div>
         </details>
         <label>Drehung
           <select id="mCourtRotation">
@@ -1195,7 +1210,14 @@
     </label>
     <details id="customCourtSectorColors" class="court-custom-colors" aria-label="Eigene Spielfeldfarben" hidden>
       <summary>Feldfarben bearbeiten (HEX / RGB)</summary>
-      <div class="court-palette-fields" id="customCourtPaletteFields"></div>
+      <div class="court-palette-fields" id="customCourtPaletteFields">
+        <div class="court-design-actions">
+          <label>Designname <input id="customDesignName" type="text" maxlength="60" value="Mein Design" autocomplete="off"></label>
+          <button id="customDesignSaveBtn" type="button">Design als JSON speichern</button>
+          <button id="customDesignLoadBtn" type="button">Design aus JSON laden</button>
+          <output class="court-design-status" id="customDesignStatus" role="status" aria-live="polite"></output>
+        </div>
+      </div>
     </details>
 
     <details class="court-logo-panel" id="courtLogoPanel">
@@ -1268,6 +1290,7 @@
     <button id="jsonLoadBtn">Projekt laden</button>
     <input id="jsonFile" type="file" accept=".json,application/json" hidden>
     <input id="logoFile" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+    <input id="customDesignFile" type="file" accept=".json,application/json" hidden>
   </div>
 
   <button id="supportHeaderBtn" class="support-header-btn" type="button"
@@ -1970,10 +1993,12 @@
 <script src="./js/renderer-canvas.js"></script>
 <script src="./js/renderer-svg.js"></script>
 <script src="./js/court-logo.js"></script>
+<script src="./js/court-design-io.js"></script>
 <script>
 (() => {
   const editorState = {};
   const courtLogoModel = window.HandballCourtLogo;
+  const courtDesignIO = window.HandballCourtDesignIO;
   let logoController = null;
   let localDraft = null;
 
@@ -2069,6 +2094,7 @@
       theme: 'gray',
       customSectorColors: normalizeCustomSectorColors(),
       customCourtColors: normalizeCustomCourtColors(),
+      customDesignName:'Mein Design',
       logo:null,
       rotation: 0,
       sectorOpacity: 0.92,
@@ -2138,6 +2164,7 @@
       theme: src && ['gray','orange','blue','custom'].includes(src.theme) ? src.theme : base.theme,
       customSectorColors: normalizeCustomSectorColors(src?.customSectorColors),
       customCourtColors: normalizeCustomCourtColors(src?.customCourtColors),
+      customDesignName:courtDesignIO.sanitizeName(src?.customDesignName),
       logo:courtLogoModel.normalizeLogo(src?.logo),
       rotation: src && Number.isFinite(+src.rotation) ? +src.rotation : base.rotation,
       sectorOpacity: src && typeof src.sectorOpacity === 'number' ? src.sectorOpacity : base.sectorOpacity,
@@ -2179,6 +2206,7 @@
     courtMode.value = editorState.courtSettings.mode;
     courtTheme.value = editorState.courtSettings.theme;
     syncCustomSectorControls();
+    syncCustomDesignName();
     syncLogoControls();
     courtRotation.value = String(editorState.courtSettings.rotation);
     sectorOpacity.value = editorState.courtSettings.sectorOpacityPercent;
@@ -3004,6 +3032,15 @@
     }
   }
 
+  function syncCustomDesignName(sourceInput=null) {
+    const name=courtDesignIO.sanitizeName(editorState.courtSettings.customDesignName);
+    editorState.courtSettings.customDesignName=name;
+    for(const id of ['customDesignName','mCustomDesignName']){
+      const input=document.getElementById(id);
+      if(input!==sourceInput)input.value=name;
+    }
+  }
+
   function syncCustomSectorControls(sourceInput=null) {
     const settings = editorState.courtSettings;
     const visible = settings.theme === 'custom';
@@ -3081,6 +3118,85 @@
     }
   }
   buildCustomCourtColorEditors();
+
+  // A reusable design JSON is intentionally independent of complete project files:
+  // loading it changes only the active cell's colors, opacity, grid, and name.
+  function setCustomDesignStatus(message) {
+    for(const id of ['customDesignStatus','mCustomDesignStatus'])
+      document.getElementById(id).textContent=message;
+  }
+
+  for(const id of ['customDesignName','mCustomDesignName']){
+    const input=document.getElementById(id);
+    input.addEventListener('input',()=>{
+      editorState.courtSettings.customDesignName=input.value;
+      localDraft?.schedule();
+    });
+    input.addEventListener('change',()=>{
+      editorState.courtSettings.customDesignName=courtDesignIO.sanitizeName(input.value);
+      syncCustomDesignName();
+      commit();
+    });
+  }
+
+  async function saveCustomCourtDesign(){
+    try{
+      const data=courtDesignIO.exportFromSettings(editorState.courtSettings);
+      const filename=courtDesignIO.nameToFilename(data.name);
+      const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'});
+      const result=await projectFileController.saveBlobForUser(blob,filename);
+      if(result?.method==='cancelled')return;
+      setCustomDesignStatus('Design exportiert: '+filename);
+      status.textContent='Custom Design exportiert: '+filename;
+    }catch(error){
+      const message='Design konnte nicht gespeichert werden: '+error.message;
+      setCustomDesignStatus(message);status.textContent=message;
+    }
+  }
+
+  const customDesignFile=document.getElementById('customDesignFile');
+  for(const id of ['customDesignSaveBtn','mCustomDesignSaveBtn'])
+    document.getElementById(id).addEventListener('click',saveCustomCourtDesign);
+  for(const id of ['customDesignLoadBtn','mCustomDesignLoadBtn'])
+    document.getElementById(id).addEventListener('click',()=>customDesignFile.click());
+
+  customDesignFile.addEventListener('change',async event=>{
+    const file=event.target.files?.[0];
+    event.target.value='';
+    if(!file)return;
+    const targetIndex=editorState.layoutSettings.activeCell;
+    try{
+      if(file.size>courtDesignIO.MAX_FILE_BYTES)
+        throw new Error('Die Design-Datei ist zu groß (maximal 32 KB).');
+      const design=courtDesignIO.parseText(await file.text());
+      // Selection may change while a file is being read: apply to the original cell.
+      const settings=editorState.cellCourts[targetIndex];
+      if(!settings)throw new Error('Die ausgewählte Storyboard-Zelle existiert nicht mehr.');
+      settings.customSectorColors={...design.customSectorColors};
+      settings.customCourtColors={...design.customCourtColors};
+      settings.customDesignName=design.name;
+      settings.sectorOpacityPercent=design.sectorOpacityPercent;
+      settings.sectorOpacity=sectorAlphaFromPercent(design.sectorOpacityPercent);
+      settings.gridVisible=design.gridVisible;
+      settings.theme='custom';
+      if(targetIndex===editorState.layoutSettings.activeCell){
+        syncCourtControlsFromActiveCell();
+        for(const [id,value] of [
+          ['mCourtTheme','custom'],
+          ['mSectorOpacity',String(design.sectorOpacityPercent)],
+          ['mSectorOpacityValue',design.sectorOpacityPercent+'%']])
+          document.getElementById(id).value=value;
+        document.getElementById('mGridVisible').checked=design.gridVisible;
+        document.getElementById('mSectorOpacityValue').textContent=design.sectorOpacityPercent+'%';
+        setCustomDesignStatus('Design geladen: '+design.name);
+      }
+      commit();draw();
+      status.textContent='Custom Design geladen: '+design.name;
+    }catch(error){
+      const message='Design konnte nicht geladen werden: '+error.message;
+      setCustomDesignStatus(message);status.textContent=message;
+    }
+  });
 
   courtTheme.addEventListener('change', () => {
     editorState.courtSettings.theme = courtTheme.value;
@@ -4716,7 +4832,7 @@
   draw();
 })();
 
-  // ===== PWA / Service Worker v112 =====
+  // ===== PWA / Service Worker v113 =====
   // The installed Home-Screen app must not keep running an older cached editor.
   // Always check the service worker script from the network and reload once
   // when a newer worker takes control.
@@ -4727,7 +4843,7 @@
       if (swControllerReloaded) return;
       swControllerReloaded = true;
 
-      const reloadKey = 'handballtrainer-sw-v112-reload';
+      const reloadKey = 'handballtrainer-sw-v113-reload';
       if (sessionStorage.getItem(reloadKey) !== '1') {
         sessionStorage.setItem(reloadKey, '1');
         window.location.reload();
@@ -4746,7 +4862,7 @@
 
         // Explicitly check for an update at every app start.
         await registration.update();
-        console.info('[Handballtrainer] Service Worker v112 registration OK');
+        console.info('[Handballtrainer] Service Worker v113 registration OK');
       } catch (err) {
         console.warn('[Handballtrainer] Service Worker registration failed:', err);
       }

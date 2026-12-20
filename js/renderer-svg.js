@@ -534,7 +534,16 @@
       const rcx = r.x + r.w / 2;
       const rcy = r.y + r.h / 2;
       const rotateOpen = `<g id="court-background" transform="rotate(${rot} ${rcx} ${rcy})">`;
-      const rotateClose = `</g>`;
+      const gridLines = [];
+      if (courtSettings.gridVisible) {
+        const gridColor = colors.grid || "#ececec";
+        for (let x = r.x + 25; x < r.x + r.w; x += 25)
+          gridLines.push(`<line x1="${x}" y1="${r.y}" x2="${x}" y2="${r.y+r.h}" stroke="${gridColor}" stroke-width="1"/>`);
+        for (let y = r.y + 25; y < r.y + r.h; y += 25)
+          gridLines.push(`<line x1="${r.x}" y1="${y}" x2="${r.x+r.w}" y2="${y}" stroke="${gridColor}" stroke-width="1"/>`);
+      }
+      const gridSvg = gridLines.join("\n");
+      const rotateClose = `${gridSvg}</g>`;
 
       if (courtSettings.mode === 'half') {
         const cx = r.x + r.w / 2;
@@ -610,17 +619,17 @@
            A ${six} ${six} 0 0 0 ${cx-segHalf} ${goalY+six}
            L ${cx+segHalf} ${goalY+six}
            A ${six} ${six} 0 0 0 ${cx+segHalf+six} ${goalY}"
-        fill="none" stroke="${colors.line}" stroke-width="3"/>
+        fill="none" stroke="${colors.sixLine || colors.line}" stroke-width="3"/>
   <g clip-path="url(#${clipId})">
   <path d="M ${cx-segHalf-nine} ${goalY}
            A ${nine} ${nine} 0 0 0 ${cx-segHalf} ${goalY+nine}
            L ${cx+segHalf} ${goalY+nine}
            A ${nine} ${nine} 0 0 0 ${cx+segHalf+nine} ${goalY}"
-        fill="none" stroke="${colors.line}" stroke-width="2.5" stroke-dasharray="10 8"/>
+        fill="none" stroke="${colors.nineLine || colors.line}" stroke-width="2.5" stroke-dasharray="10 8"/>
   </g>
-  <line x1="${cx-12}" y1="${goalY+7*scale}" x2="${cx+12}" y2="${goalY+7*scale}" stroke="${colors.line}" stroke-width="3"/>
-  <line x1="${cx-7}" y1="${goalY+4*scale}" x2="${cx+7}" y2="${goalY+4*scale}" stroke="${colors.line}" stroke-width="3"/>
-  <rect x="${cx-goalW/2}" y="${goalY-18}" width="${goalW}" height="18" fill="white" stroke="${colors.goal}" stroke-width="4"/>
+  <line x1="${cx-12}" y1="${goalY+7*scale}" x2="${cx+12}" y2="${goalY+7*scale}" stroke="${colors.sevenLine || colors.line}" stroke-width="3"/>
+  <line x1="${cx-7}" y1="${goalY+4*scale}" x2="${cx+7}" y2="${goalY+4*scale}" stroke="${colors.fourLine || colors.line}" stroke-width="3"/>
+  <rect x="${cx-goalW/2}" y="${goalY-18}" width="${goalW}" height="18" fill="${colors.goalFill || '#ffffff'}" stroke="${colors.goal}" stroke-width="4"/>
   ${rotateClose}`;
         return s;
       }
@@ -679,36 +688,36 @@
            A ${six} ${six} 0 0 0 ${right} ${cy+segHalf+six}
            Z" fill="${colors.area}"/>
   <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${colors.line}" stroke-width="3"/>
-  <line x1="${centerX}" y1="${r.y}" x2="${centerX}" y2="${r.y+r.h}" stroke="${colors.line}" stroke-width="3"/>
-  <circle cx="${centerX}" cy="${cy}" r="${2*scale}" fill="${colors.area2}" stroke="${colors.center}" stroke-width="3"/>
+  <line x1="${centerX}" y1="${r.y}" x2="${centerX}" y2="${r.y+r.h}" stroke="${colors.centerLine || colors.line}" stroke-width="3"/>
+  <circle cx="${centerX}" cy="${cy}" r="${2*scale}" fill="${colors.centerFill || colors.area2}" stroke="${colors.center}" stroke-width="3"/>
   <path d="M ${left} ${cy-segHalf-six}
            A ${six} ${six} 0 0 1 ${left+six} ${cy-segHalf}
            L ${left+six} ${cy+segHalf}
            A ${six} ${six} 0 0 1 ${left} ${cy+segHalf+six}"
-        fill="none" stroke="${colors.line}" stroke-width="3"/>
+        fill="none" stroke="${colors.sixLine || colors.line}" stroke-width="3"/>
   <path d="M ${right} ${cy-segHalf-six}
            A ${six} ${six} 0 0 0 ${right-six} ${cy-segHalf}
            L ${right-six} ${cy+segHalf}
            A ${six} ${six} 0 0 0 ${right} ${cy+segHalf+six}"
-        fill="none" stroke="${colors.line}" stroke-width="3"/>
+        fill="none" stroke="${colors.sixLine || colors.line}" stroke-width="3"/>
   <g clip-path="url(#${fullClipId})">
   <path d="M ${left} ${cy-segHalf-nine}
            A ${nine} ${nine} 0 0 1 ${left+nine} ${cy-segHalf}
            L ${left+nine} ${cy+segHalf}
            A ${nine} ${nine} 0 0 1 ${left} ${cy+segHalf+nine}"
-        fill="none" stroke="${colors.line}" stroke-width="2.5" stroke-dasharray="10 8"/>
+        fill="none" stroke="${colors.nineLine || colors.line}" stroke-width="2.5" stroke-dasharray="10 8"/>
   <path d="M ${right} ${cy-segHalf-nine}
            A ${nine} ${nine} 0 0 0 ${right-nine} ${cy-segHalf}
            L ${right-nine} ${cy+segHalf}
            A ${nine} ${nine} 0 0 0 ${right} ${cy+segHalf+nine}"
-        fill="none" stroke="${colors.line}" stroke-width="2.5" stroke-dasharray="10 8"/>
+        fill="none" stroke="${colors.nineLine || colors.line}" stroke-width="2.5" stroke-dasharray="10 8"/>
   </g>
-  <line x1="${left+7*scale}" y1="${cy-12}" x2="${left+7*scale}" y2="${cy+12}" stroke="${colors.line}" stroke-width="3"/>
-  <line x1="${right-7*scale}" y1="${cy-12}" x2="${right-7*scale}" y2="${cy+12}" stroke="${colors.line}" stroke-width="3"/>
-  <line x1="${left+4*scale}" y1="${cy-7}" x2="${left+4*scale}" y2="${cy+7}" stroke="${colors.line}" stroke-width="3"/>
-  <line x1="${right-4*scale}" y1="${cy-7}" x2="${right-4*scale}" y2="${cy+7}" stroke="${colors.line}" stroke-width="3"/>
-  <rect x="${left-18}" y="${cy-goalW/2}" width="18" height="${goalW}" fill="white" stroke="${colors.goal}" stroke-width="4"/>
-  <rect x="${right}" y="${cy-goalW/2}" width="18" height="${goalW}" fill="white" stroke="${colors.goal}" stroke-width="4"/>
+  <line x1="${left+7*scale}" y1="${cy-12}" x2="${left+7*scale}" y2="${cy+12}" stroke="${colors.sevenLine || colors.line}" stroke-width="3"/>
+  <line x1="${right-7*scale}" y1="${cy-12}" x2="${right-7*scale}" y2="${cy+12}" stroke="${colors.sevenLine || colors.line}" stroke-width="3"/>
+  <line x1="${left+4*scale}" y1="${cy-7}" x2="${left+4*scale}" y2="${cy+7}" stroke="${colors.fourLine || colors.line}" stroke-width="3"/>
+  <line x1="${right-4*scale}" y1="${cy-7}" x2="${right-4*scale}" y2="${cy+7}" stroke="${colors.fourLine || colors.line}" stroke-width="3"/>
+  <rect x="${left-18}" y="${cy-goalW/2}" width="18" height="${goalW}" fill="${colors.goalFill || '#ffffff'}" stroke="${colors.goal}" stroke-width="4"/>
+  <rect x="${right}" y="${cy-goalW/2}" width="18" height="${goalW}" fill="${colors.goalFill || '#ffffff'}" stroke="${colors.goal}" stroke-width="4"/>
   ${rotateClose}`;
     }
 

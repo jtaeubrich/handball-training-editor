@@ -90,13 +90,33 @@
   input[type="range"] { width:100%; }
   input[type="color"] { width:34px; height:30px; padding:1px; border:1px solid #aaa; border-radius:5px; }
 
-  .court-custom-colors { display:flex; flex-wrap:wrap; align-items:center; gap:9px; padding:6px 8px; border:1px solid #d5dce2; border-radius:8px; background:#f8fafc; }
+  .court-custom-colors { position:relative; flex-shrink:0; font-size:12px; }
   .court-custom-colors[hidden] { display:none !important; }
-  .court-custom-colors label { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; }
-  .court-custom-colors input[type="color"] { width:42px; min-width:42px; height:32px; cursor:pointer; }
-  .court-custom-colors small { flex:1 1 100%; color:#64748b; font-size:11px; }
-  .mobile-settings-grid .court-custom-colors label { flex-direction:row; justify-content:space-between; gap:8px; }
-  .mobile-settings-grid .court-custom-colors input[type="color"] { width:48px !important; min-width:48px !important; max-width:48px; height:42px; }
+  .court-custom-colors summary { cursor:pointer; border:1px solid #9faab5; border-radius:7px; background:#f8fafc; padding:7px 10px; font-weight:650; }
+  .court-palette-fields { position:absolute; z-index:30; right:0; top:calc(100% + 5px);
+    width:min(510px,calc(100vw - 24px)); max-height:min(65vh,540px); overflow:auto;
+    padding:10px; border:1px solid #b5c3cc; border-radius:10px; background:#fff;
+    box-shadow:0 10px 24px #0003; overscroll-behavior:contain; }
+  .court-palette-fields h5 { margin:10px 0 5px; font-size:12px; color:#334155; }
+  .court-palette-fields h5:first-child { margin-top:0; }
+  .court-palette-fields p { margin:6px 0; color:#64748b; font-size:11px; }
+  .court-color-row { display:grid; grid-template-columns:minmax(110px,1fr) 40px 90px 125px;
+    gap:6px; align-items:center; padding:5px 0; border-top:1px solid #edf2f7; }
+  .court-color-row label { font-size:12px; font-weight:550; }
+  .court-color-row input { min-width:0; box-sizing:border-box; }
+  .court-color-row input[type="color"] { width:40px; height:32px; padding:1px; cursor:pointer; }
+  .court-color-row input[type="text"] { width:100%; padding:6px 5px; font:12px ui-monospace,monospace; border:1px solid #aeb8c2; border-radius:5px; }
+  .court-color-row input[aria-invalid="true"] { border-color:#c92a2a; background:#fff1f1; }
+  @media(max-width:700px) {
+    .mobile-settings-grid .court-custom-colors { width:100%; min-width:0; }
+    .mobile-settings-grid .court-custom-colors summary { min-height:42px; }
+    .mobile-settings-grid .court-palette-fields { position:static; box-shadow:none; width:100%;
+      max-height:44vh; margin-top:5px; border-color:#e2e8f0; }
+    .mobile-settings-grid .court-color-row { grid-template-columns:minmax(0,1fr) 44px 85px; }
+    .mobile-settings-grid .court-color-row input[type="color"] { width:44px !important; height:42px !important; min-height:42px; }
+    .mobile-settings-grid .court-color-row input[type="text"] { width:100% !important; min-height:36px !important; }
+    .mobile-settings-grid .court-color-row .court-rgb { grid-column:2/-1; }
+  }
   .prop-row { margin:10px 0; }
   .prop-row label { display:block; font-size:12px; color:#444; margin-bottom:4px; }
   .prop-grid { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; }
@@ -1003,7 +1023,7 @@
 
 <div id="mobileSettingsSheet" class="mobile-settings-sheet">
   <div class="tool-sheet-header">
-    <span>Einstellungen · v109</span>
+    <span>Einstellungen · v111</span>
     <button id="mobileSettingsClose" class="tool-sheet-close" aria-label="Schließen">×</button>
   </div>
 
@@ -1045,12 +1065,10 @@
             <option value="custom">Custom Design</option>
           </select>
         </label>
-        <div id="mCustomCourtSectorColors" class="court-custom-colors mobile-settings-wide" role="group" aria-label="Eigene Spielfeld-Sektorfarben" hidden>
-          <label>Außen (beide)<input id="mCustomSectorOuter" type="color" value="#d9e1ec" aria-label="Farbe beider Außensektoren"></label>
-          <label>Halb (beide)<input id="mCustomSectorHalf" type="color" value="#b9c6d9" aria-label="Farbe beider Halbsektoren"></label>
-          <label>Mitte (beide)<input id="mCustomSectorCenter" type="color" value="#f0f0f0" aria-label="Farbe beider Mittelsektoren"></label>
-          <small>Gleiche Farbe links und rechts; sichtbar beim Halbfeld.</small>
-        </div>
+        <details id="mCustomCourtSectorColors" class="court-custom-colors mobile-settings-wide" aria-label="Eigene Spielfeldfarben" hidden>
+          <summary>Alle Feldfarben bearbeiten (HEX / RGB)</summary>
+          <div class="court-palette-fields" id="mCustomCourtPaletteFields"></div>
+        </details>
         <label>Drehung
           <select id="mCourtRotation">
             <option value="0">0°</option>
@@ -1149,12 +1167,10 @@
         <option value="custom">Custom Design</option>
       </select>
     </label>
-    <div id="customCourtSectorColors" class="court-custom-colors" role="group" aria-label="Eigene Spielfeld-Sektorfarben" hidden>
-      <label>Außen (beide)<input id="customSectorOuter" type="color" value="#d9e1ec" aria-label="Farbe beider Außensektoren"></label>
-      <label>Halb (beide)<input id="customSectorHalf" type="color" value="#b9c6d9" aria-label="Farbe beider Halbsektoren"></label>
-      <label>Mitte (beide)<input id="customSectorCenter" type="color" value="#f0f0f0" aria-label="Farbe beider Mittelsektoren"></label>
-      <small>Jede Farbe gilt links und rechts. Sichtbar beim Halbfeld.</small>
-    </div>
+    <details id="customCourtSectorColors" class="court-custom-colors" aria-label="Eigene Spielfeldfarben" hidden>
+      <summary>Feldfarben bearbeiten (HEX / RGB)</summary>
+      <div class="court-palette-fields" id="customCourtPaletteFields"></div>
+    </details>
     <label class="small">Drehung
       <select id="courtRotation">
         <option value="0">0°</option>
@@ -1944,16 +1960,54 @@
   const zoomInBtn = document.getElementById('zoomInBtn');
 
   const defaultCustomSectorColors = Object.freeze({outer:'#d9e1ec',half:'#b9c6d9',center:'#f0f0f0'});
-  const customSectorKeys = ['outer','half','center'];
-  function normalizeCustomSectorColors(colors) {
-    const source = colors && typeof colors === 'object' && !Array.isArray(colors) ? colors : {};
+  const defaultCustomCourtColors = Object.freeze({
+    floor:'#f7f7f7',area:'#9a9a9a',area2:'#d5d5d5',
+    line:'#4f4f4f',sixLine:'#4f4f4f',nineLine:'#4f4f4f',
+    sevenLine:'#4f4f4f',fourLine:'#4f4f4f',centerLine:'#4f4f4f',
+    goal:'#333333',goalFill:'#ffffff',
+    center:'#8a8a8a',centerFill:'#d5d5d5',grid:'#ececec'
+  });
+  const courtColorGroups = [
+    {title:'Sektoren (jeweils links und rechts)',fields:[
+      {suffix:'SectorOuter',key:'outer',label:'Außen (beide)',sector:true},
+      {suffix:'SectorHalf',key:'half',label:'Halb (beide)',sector:true},
+      {suffix:'SectorCenter',key:'center',label:'Mitte (beide)',sector:true}
+    ]},
+    {title:'Spielfeldflächen',fields:[
+      {suffix:'Floor',key:'floor',label:'Spielfeldboden'},
+      {suffix:'Area',key:'area',label:'Torraum (0–6 m)'},
+      {suffix:'Area2',key:'area2',label:'Bereich 6–9 m'},
+      {suffix:'CenterFill',key:'centerFill',label:'Mittelkreisfläche'},
+      {suffix:'GoalFill',key:'goalFill',label:'Torinnenfläche'}
+    ]},
+    {title:'Linien und Markierungen',fields:[
+      {suffix:'Line',key:'line',label:'Feldbegrenzung'},
+      {suffix:'SixLine',key:'sixLine',label:'6-m-Linie'},
+      {suffix:'NineLine',key:'nineLine',label:'9-m-Linie (gestrichelt)'},
+      {suffix:'SevenLine',key:'sevenLine',label:'7-m-Markierung'},
+      {suffix:'FourLine',key:'fourLine',label:'4-m-Markierung'},
+      {suffix:'CenterMidline',key:'centerLine',label:'Mittellinie'},
+      {suffix:'Goal',key:'goal',label:'Torrahmen'},
+      {suffix:'CenterLine',key:'center',label:'Mittelkreislinie'},
+      {suffix:'Grid',key:'grid',label:'Zeichenraster'}
+    ]}
+  ];
+  const courtColorFields = courtColorGroups.flatMap(group=>group.fields);
+  function normalizeColors(input,defaults) {
+    const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
     const result = {};
-    for (const key of customSectorKeys) {
-      const value = source[key];
-      result[key] = typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
-        ? value.toLowerCase() : defaultCustomSectorColors[key];
+    for (const [key,fallback] of Object.entries(defaults)) {
+      const color = source[key];
+      result[key] = typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)
+        ? color.toLowerCase() : fallback;
     }
     return result;
+  }
+  function normalizeCustomSectorColors(colors) {
+    return normalizeColors(colors,defaultCustomSectorColors);
+  }
+  function normalizeCustomCourtColors(colors) {
+    return normalizeColors(colors,defaultCustomCourtColors);
   }
 
   function makeDefaultCourtSettings() {
@@ -1961,6 +2015,7 @@
       mode: 'half',
       theme: 'gray',
       customSectorColors: normalizeCustomSectorColors(),
+      customCourtColors: normalizeCustomCourtColors(),
       rotation: 0,
       sectorOpacity: 0.92,
       sectorOpacityPercent: 90,
@@ -2028,6 +2083,7 @@
       mode: src && typeof src.mode === 'string' ? src.mode : base.mode,
       theme: src && ['gray','orange','blue','custom'].includes(src.theme) ? src.theme : base.theme,
       customSectorColors: normalizeCustomSectorColors(src?.customSectorColors),
+      customCourtColors: normalizeCustomCourtColors(src?.customCourtColors),
       rotation: src && Number.isFinite(+src.rotation) ? +src.rotation : base.rotation,
       sectorOpacity: src && typeof src.sectorOpacity === 'number' ? src.sectorOpacity : base.sectorOpacity,
       sectorOpacityPercent: src && Number.isFinite(+src.sectorOpacityPercent) ? +src.sectorOpacityPercent : base.sectorOpacityPercent,
@@ -2855,35 +2911,104 @@
     draw();
   });
 
-  function syncCustomSectorControls() {
+  function hexFromColorInput(value,format) {
+    if (format === 'rgb') {
+      const match = String(value).trim().match(/^(?:rgb\(\s*)?(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*\))?$/i);
+      if (!match) return null;
+      const channels = match.slice(1).map(Number);
+      if (channels.some(channel=>channel > 255)) return null;
+      return '#' + channels.map(channel=>channel.toString(16).padStart(2,'0')).join('');
+    }
+    const match = String(value).trim().match(/^#?([0-9a-f]{6})$/i);
+    return match ? '#' + match[1].toLowerCase() : null;
+  }
+
+  function rgbFromHex(hex) {
+    return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ');
+  }
+
+  function customColorValue(field) {
+    const settings = editorState.courtSettings;
+    return field.sector ? settings.customSectorColors[field.key] : settings.customCourtColors[field.key];
+  }
+
+  function syncCustomSectorControls(sourceInput=null) {
     const settings = editorState.courtSettings;
     const visible = settings.theme === 'custom';
     settings.customSectorColors = normalizeCustomSectorColors(settings.customSectorColors);
+    settings.customCourtColors = normalizeCustomCourtColors(settings.customCourtColors);
     for (const [prefix,containerId] of [['custom','customCourtSectorColors'],['mCustom','mCustomCourtSectorColors']]) {
       document.getElementById(containerId).hidden = !visible;
-      for (const [key,suffix] of [['outer','Outer'],['half','Half'],['center','Center']]) {
-        document.getElementById(prefix + 'Sector' + suffix).value = settings.customSectorColors[key];
+      for (const field of courtColorFields) {
+        const color = customColorValue(field);
+        for (const [suffix,text] of [['',color],['Hex',color.toUpperCase()],['Rgb',rgbFromHex(color)]]) {
+          const input = document.getElementById(prefix + field.suffix + suffix);
+          if (input === sourceInput) continue;
+          input.value = text;
+          input.setAttribute('aria-invalid','false');
+        }
       }
     }
   }
 
-  for (const [key,suffix] of [['outer','Outer'],['half','Half'],['center','Center']]) {
+  function buildCustomCourtColorEditors() {
     for (const prefix of ['custom','mCustom']) {
-      const input = document.getElementById(prefix + 'Sector' + suffix);
-      const applyColor = (commitChange) => {
-        if (editorState.courtSettings.theme !== 'custom') return;
-        const value = input.value.toLowerCase();
-        if (!/^#[0-9a-f]{6}$/.test(value)) return;
-        editorState.courtSettings.customSectorColors[key] = value;
-        syncCustomSectorControls();
-        if (commitChange) commit();
-        else localDraft?.schedule();
-        draw();
-      };
-      input.addEventListener('input', () => applyColor(false));
-      input.addEventListener('change', () => applyColor(true));
+      const host = document.getElementById(prefix + 'CourtPaletteFields');
+      for (const group of courtColorGroups) {
+        const title = document.createElement('h5');
+        title.textContent = group.title;
+        host.append(title);
+        for (const field of group.fields) {
+          const row = document.createElement('div');
+          row.className = 'court-color-row';
+          const label = document.createElement('label');
+          label.textContent = field.label;
+          label.htmlFor = prefix + field.suffix;
+          row.append(label);
+          for (const [suffix,format,kind] of [['','picker','color'],['Hex','hex','text'],['Rgb','rgb','text']]) {
+            const input = document.createElement('input');
+            input.id = prefix + field.suffix + suffix;
+            input.type = kind;
+            input.dataset.format = format;
+            input.setAttribute('aria-label',format === 'picker'?'Farbwähler '+field.label:(format === 'hex'?'HEX ':'RGB ') + field.label);
+            if (kind === 'text') {
+              input.autocomplete = 'off';
+              input.spellcheck = false;
+              input.placeholder = format === 'hex'?'#RRGGBB':'R, G, B';
+              input.maxLength = format === 'hex'?7:18;
+              if (format === 'rgb') input.className = 'court-rgb';
+            }
+            const apply = save => {
+              if (editorState.courtSettings.theme !== 'custom') return;
+              const color = hexFromColorInput(input.value,format);
+              if (!color) {
+                if (save) syncCustomSectorControls();
+                else input.setAttribute('aria-invalid','true');
+                return;
+              }
+              const target = field.sector
+                ? editorState.courtSettings.customSectorColors
+                : editorState.courtSettings.customCourtColors;
+              target[field.key] = color;
+              syncCustomSectorControls(save?null:input);
+              input.setAttribute('aria-invalid','false');
+              if (save) commit();
+              else localDraft?.schedule();
+              draw();
+            };
+            input.addEventListener('input',()=>apply(false));
+            input.addEventListener('change',()=>apply(true));
+            row.append(input);
+          }
+          host.append(row);
+        }
+      }
+      const help = document.createElement('p');
+      help.textContent = 'HEX: #RRGGBB · RGB: 0–255, 0–255, 0–255. Änderungen gelten je Storyboard-Feld.';
+      host.append(help);
     }
   }
+  buildCustomCourtColorEditors();
 
   courtTheme.addEventListener('change', () => {
     editorState.courtSettings.theme = courtTheme.value;
@@ -4456,7 +4581,7 @@
   draw();
 })();
 
-  // ===== PWA / Service Worker v110 =====
+  // ===== PWA / Service Worker v111 =====
   // The installed Home-Screen app must not keep running an older cached editor.
   // Always check the service worker script from the network and reload once
   // when a newer worker takes control.
@@ -4467,7 +4592,7 @@
       if (swControllerReloaded) return;
       swControllerReloaded = true;
 
-      const reloadKey = 'handballtrainer-sw-v110-reload';
+      const reloadKey = 'handballtrainer-sw-v111-reload';
       if (sessionStorage.getItem(reloadKey) !== '1') {
         sessionStorage.setItem(reloadKey, '1');
         window.location.reload();
@@ -4486,7 +4611,7 @@
 
         // Explicitly check for an update at every app start.
         await registration.update();
-        console.info('[Handballtrainer] Service Worker v110 registration OK');
+        console.info('[Handballtrainer] Service Worker v111 registration OK');
       } catch (err) {
         console.warn('[Handballtrainer] Service Worker registration failed:', err);
       }

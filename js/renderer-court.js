@@ -42,8 +42,22 @@
       const outer = safe(source.outer,fallback[0]);
       const half = safe(source.half,fallback[1]);
       const center = safe(source.center,fallback[2]);
+      const base = courtThemes.gray;
+      const defaults = {
+        floor:base.floor,area:base.area,area2:base.area2,
+        line:base.line,sixLine:base.line,nineLine:base.line,
+        sevenLine:base.line,fourLine:base.line,centerLine:base.line,
+        goal:base.goal,goalFill:'#ffffff',
+        center:base.center,centerFill:base.area2,grid:'#ececec'
+      };
+      const rawColors = settings.customCourtColors || {};
+      const customColors = {};
+      for (const [key,defaultColor] of Object.entries(defaults)) {
+        customColors[key] = safe(rawColors[key],defaultColor);
+      }
       return {
-        ...courtThemes.gray,
+        ...base,
+        ...customColors,
         sector:[outer,half,center,center,half,outer]
       };
     }
@@ -92,7 +106,7 @@
       c.save();
       c.strokeStyle = colors.goal;
       c.lineWidth = 4;
-      c.fillStyle = '#ffffff';
+      c.fillStyle = colors.goalFill || '#ffffff';
 
       if (side === 'top') {
         c.fillRect(x-width/2, y-depth, width, depth);
@@ -211,6 +225,7 @@
         c.strokeStyle = colors.line;
         c.lineWidth = 3;
         c.strokeRect(r.x, r.y, r.w, r.h);
+        if (colors.sixLine) c.strokeStyle = colors.sixLine;
 
         // 6 m line
         c.beginPath();
@@ -228,6 +243,7 @@
         c.clip();
 
         c.setLineDash([10, 8]);
+        if (colors.nineLine) c.strokeStyle = colors.nineLine;
         c.lineWidth = 2.5;
         c.beginPath();
         c.moveTo(cx - segHalf - nine, goalY);
@@ -243,10 +259,12 @@
         c.lineWidth = 3;
         const mark7 = goalY + 7 * scale;
         const mark4 = goalY + 4 * scale;
+        if (colors.sevenLine) c.strokeStyle = colors.sevenLine;
         c.beginPath();
         c.moveTo(cx - 12, mark7);
         c.lineTo(cx + 12, mark7);
         c.stroke();
+        if (colors.fourLine) c.strokeStyle = colors.fourLine;
         c.beginPath();
         c.moveTo(cx - 7, mark4);
         c.lineTo(cx + 7, mark4);
@@ -350,6 +368,7 @@
         c.strokeStyle = colors.line;
         c.lineWidth = 3;
         c.strokeRect(r.x, r.y, r.w, r.h);
+        if (colors.centerLine) c.strokeStyle = colors.centerLine;
 
         // Centre line
         c.beginPath();
@@ -358,7 +377,7 @@
         c.stroke();
 
         // Centre / throw-off circle
-        c.fillStyle = colors.area2;
+        c.fillStyle = colors.centerFill || colors.area2;
         c.beginPath();
         c.arc(centerX, cy, 2 * scale, 0, Math.PI * 2);
         c.fill();
@@ -367,7 +386,7 @@
         c.stroke();
 
         // 6 m lines
-        c.strokeStyle = colors.line;
+        c.strokeStyle = colors.sixLine || colors.line;
         c.lineWidth = 3;
 
         c.beginPath();
@@ -393,6 +412,7 @@
         c.clip();
 
         c.setLineDash([10, 8]);
+        if (colors.nineLine) c.strokeStyle = colors.nineLine;
         c.lineWidth = 2.5;
 
         c.beginPath();
@@ -416,6 +436,7 @@
 
         // 7 m and 4 m marks
         c.lineWidth = 3;
+        if (colors.sevenLine) c.strokeStyle = colors.sevenLine;
         c.beginPath();
         c.moveTo(left + 7 * scale, cy - 12);
         c.lineTo(left + 7 * scale, cy + 12);
@@ -425,6 +446,7 @@
         c.lineTo(right - 7 * scale, cy + 12);
         c.stroke();
 
+        if (colors.fourLine) c.strokeStyle = colors.fourLine;
         c.beginPath();
         c.moveTo(left + 4 * scale, cy - 7);
         c.lineTo(left + 4 * scale, cy + 7);
@@ -453,7 +475,7 @@
     function grid() {
       if (!editorState.courtSettings.gridVisible) return;
       deps.ctx.save();
-      deps.ctx.strokeStyle='#ececec';
+      deps.ctx.strokeStyle=resolveCourtTheme(editorState.courtSettings).grid || '#ececec';
       deps.ctx.lineWidth=1;
 
       for(let x=25; x<deps.canvas.width; x+=25) {
@@ -562,6 +584,7 @@
         c.strokeStyle = colors.line;
         c.lineWidth = 2.5;
         c.strokeRect(r.x, r.y, r.w, r.h);
+        if (colors.sixLine) c.strokeStyle = colors.sixLine;
         c.beginPath();
         c.moveTo(cx - segHalf - six, goalY);
         c.arc(cx - segHalf, goalY, six, Math.PI, Math.PI / 2, true);
@@ -575,6 +598,7 @@
         c.rect(r.x, r.y, r.w, r.h);
         c.clip();
         c.setLineDash([10, 8]);
+        if (colors.nineLine) c.strokeStyle = colors.nineLine;
         c.lineWidth = 2;
         c.beginPath();
         c.moveTo(cx - segHalf - nine, goalY);
@@ -589,10 +613,12 @@
         c.lineWidth = 2.5;
         const mark7 = goalY + 7 * scale;
         const mark4 = goalY + 4 * scale;
+        if (colors.sevenLine) c.strokeStyle = colors.sevenLine;
         c.beginPath();
         c.moveTo(cx - 8, mark7);
         c.lineTo(cx + 8, mark7);
         c.stroke();
+        if (colors.fourLine) c.strokeStyle = colors.fourLine;
         c.beginPath();
         c.moveTo(cx - 5, mark4);
         c.lineTo(cx + 5, mark4);
@@ -680,17 +706,18 @@
         c.strokeStyle = colors.line;
         c.lineWidth = 2.5;
         c.strokeRect(r.x, r.y, r.w, r.h);
+        if (colors.centerLine) c.strokeStyle = colors.centerLine;
         c.beginPath();
         c.moveTo(centerX, r.y);
         c.lineTo(centerX, r.y + r.h);
         c.stroke();
-        c.fillStyle = colors.area2;
+        c.fillStyle = colors.centerFill || colors.area2;
         c.beginPath();
         c.arc(centerX, cy, 2 * scale, 0, Math.PI * 2);
         c.fill();
         c.strokeStyle = colors.center;
         c.stroke();
-        c.strokeStyle = colors.line;
+        c.strokeStyle = colors.sixLine || colors.line;
 
         c.beginPath();
         c.moveTo(left, cy - segHalf - six);
@@ -713,6 +740,7 @@
         c.rect(r.x, r.y, r.w, r.h);
         c.clip();
         c.setLineDash([10, 8]);
+        if (colors.nineLine) c.strokeStyle = colors.nineLine;
         c.lineWidth = 2;
         c.beginPath();
         c.moveTo(left, cy - segHalf - nine);
@@ -733,6 +761,7 @@
         c.restore();
 
         c.lineWidth = 2.5;
+        if (colors.sevenLine) c.strokeStyle = colors.sevenLine;
         c.beginPath();
         c.moveTo(left + 7 * scale, cy - 8);
         c.lineTo(left + 7 * scale, cy + 8);
@@ -741,6 +770,7 @@
         c.moveTo(right - 7 * scale, cy - 8);
         c.lineTo(right - 7 * scale, cy + 8);
         c.stroke();
+        if (colors.fourLine) c.strokeStyle = colors.fourLine;
         c.beginPath();
         c.moveTo(left + 4 * scale, cy - 5);
         c.lineTo(left + 4 * scale, cy + 5);
@@ -755,12 +785,12 @@
       });
     }
 
-    function drawGridInBounds(c, bounds) {
+    function drawGridInBounds(c, bounds, color='#ececec') {
       c.save();
       c.beginPath();
       c.rect(bounds.x, bounds.y, bounds.w, bounds.h);
       c.clip();
-      c.strokeStyle = '#ececec';
+      c.strokeStyle = color;
       c.lineWidth = 1;
       for (let x = bounds.x + 25; x < bounds.x + bounds.w; x += 25) {
         c.beginPath();
@@ -789,7 +819,7 @@
           if (settings.mode === 'half') drawHalfCourtInBounds(c, cell, colors, settings);
           else drawFullCourtInBounds(c, cell, colors, settings);
         }
-        if (settings.gridVisible) drawGridInBounds(c, cell);
+        if (settings.gridVisible) drawGridInBounds(c, cell, resolveCourtTheme(settings).grid || '#ececec');
 
         const showCellFrame = deps.layoutCellCount() > 1;
         if (showCellFrame) {

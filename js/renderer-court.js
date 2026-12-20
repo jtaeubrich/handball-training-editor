@@ -34,6 +34,20 @@
       }
     };
 
+    function resolveCourtTheme(settings) {
+      if (settings?.theme !== 'custom') return courtThemes[settings?.theme] || courtThemes.gray;
+      const source = settings.customSectorColors || {};
+      const fallback = courtThemes.gray.sector;
+      const safe = (value,defaultColor) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : defaultColor;
+      const outer = safe(source.outer,fallback[0]);
+      const half = safe(source.half,fallback[1]);
+      const center = safe(source.center,fallback[2]);
+      return {
+        ...courtThemes.gray,
+        sector:[outer,half,center,center,half,outer]
+      };
+    }
+
     function courtRect(mode) {
       const rot = ((editorState.courtSettings.rotation % 360) + 360) % 360;
       const swapped = rot === 90 || rot === 270;
@@ -430,7 +444,7 @@
 
     function drawCourt(c) {
       if (editorState.courtSettings.mode === 'none') return;
-      const colors = courtThemes[editorState.courtSettings.theme] || courtThemes.gray;
+      const colors = resolveCourtTheme(editorState.courtSettings);
       const r = courtRect(editorState.courtSettings.mode);
       if (editorState.courtSettings.mode === 'half') drawHalfCourt(c,r,colors);
       else drawFullCourt(c,r,colors);
@@ -771,7 +785,7 @@
         c.fillStyle = '#ffffff';
         c.fillRect(cell.x, cell.y, cell.w, cell.h);
         if (settings.mode !== 'none') {
-          const colors = courtThemes[settings.theme] || courtThemes.gray;
+          const colors = resolveCourtTheme(settings);
           if (settings.mode === 'half') drawHalfCourtInBounds(c, cell, colors, settings);
           else drawFullCourtInBounds(c, cell, colors, settings);
         }
@@ -795,7 +809,7 @@
       });
     }
 
-    return { courtRect, drawStoryboardCourts, courtThemes };
+    return { courtRect, drawStoryboardCourts, courtThemes, resolveCourtTheme };
   }
 
   global.HandballCourtRenderer = { createCourtRenderer };

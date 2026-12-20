@@ -90,6 +90,13 @@
   input[type="range"] { width:100%; }
   input[type="color"] { width:34px; height:30px; padding:1px; border:1px solid #aaa; border-radius:5px; }
 
+  .court-custom-colors { display:flex; flex-wrap:wrap; align-items:center; gap:9px; padding:6px 8px; border:1px solid #d5dce2; border-radius:8px; background:#f8fafc; }
+  .court-custom-colors[hidden] { display:none !important; }
+  .court-custom-colors label { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; }
+  .court-custom-colors input[type="color"] { width:42px; min-width:42px; height:32px; cursor:pointer; }
+  .court-custom-colors small { flex:1 1 100%; color:#64748b; font-size:11px; }
+  .mobile-settings-grid .court-custom-colors label { flex-direction:row; justify-content:space-between; gap:8px; }
+  .mobile-settings-grid .court-custom-colors input[type="color"] { width:48px !important; min-width:48px !important; max-width:48px; height:42px; }
   .prop-row { margin:10px 0; }
   .prop-row label { display:block; font-size:12px; color:#444; margin-bottom:4px; }
   .prop-grid { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; }
@@ -1035,8 +1042,15 @@
             <option value="gray">Grau</option>
             <option value="orange">Orange</option>
             <option value="blue">Blau</option>
+            <option value="custom">Custom Design</option>
           </select>
         </label>
+        <div id="mCustomCourtSectorColors" class="court-custom-colors mobile-settings-wide" role="group" aria-label="Eigene Spielfeld-Sektorfarben" hidden>
+          <label>Außen (beide)<input id="mCustomSectorOuter" type="color" value="#d9e1ec" aria-label="Farbe beider Außensektoren"></label>
+          <label>Halb (beide)<input id="mCustomSectorHalf" type="color" value="#b9c6d9" aria-label="Farbe beider Halbsektoren"></label>
+          <label>Mitte (beide)<input id="mCustomSectorCenter" type="color" value="#f0f0f0" aria-label="Farbe beider Mittelsektoren"></label>
+          <small>Gleiche Farbe links und rechts; sichtbar beim Halbfeld.</small>
+        </div>
         <label>Drehung
           <select id="mCourtRotation">
             <option value="0">0°</option>
@@ -1132,8 +1146,15 @@
         <option value="gray">Grau</option>
         <option value="orange">Orange</option>
         <option value="blue">Blau</option>
+        <option value="custom">Custom Design</option>
       </select>
     </label>
+    <div id="customCourtSectorColors" class="court-custom-colors" role="group" aria-label="Eigene Spielfeld-Sektorfarben" hidden>
+      <label>Außen (beide)<input id="customSectorOuter" type="color" value="#d9e1ec" aria-label="Farbe beider Außensektoren"></label>
+      <label>Halb (beide)<input id="customSectorHalf" type="color" value="#b9c6d9" aria-label="Farbe beider Halbsektoren"></label>
+      <label>Mitte (beide)<input id="customSectorCenter" type="color" value="#f0f0f0" aria-label="Farbe beider Mittelsektoren"></label>
+      <small>Jede Farbe gilt links und rechts. Sichtbar beim Halbfeld.</small>
+    </div>
     <label class="small">Drehung
       <select id="courtRotation">
         <option value="0">0°</option>
@@ -1922,10 +1943,24 @@
   const zoomOutBtn = document.getElementById('zoomOutBtn');
   const zoomInBtn = document.getElementById('zoomInBtn');
 
+  const defaultCustomSectorColors = Object.freeze({outer:'#d9e1ec',half:'#b9c6d9',center:'#f0f0f0'});
+  const customSectorKeys = ['outer','half','center'];
+  function normalizeCustomSectorColors(colors) {
+    const source = colors && typeof colors === 'object' && !Array.isArray(colors) ? colors : {};
+    const result = {};
+    for (const key of customSectorKeys) {
+      const value = source[key];
+      result[key] = typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+        ? value.toLowerCase() : defaultCustomSectorColors[key];
+    }
+    return result;
+  }
+
   function makeDefaultCourtSettings() {
     return {
       mode: 'half',
       theme: 'gray',
+      customSectorColors: normalizeCustomSectorColors(),
       rotation: 0,
       sectorOpacity: 0.92,
       sectorOpacityPercent: 90,
@@ -1991,7 +2026,8 @@
     const base = makeDefaultCourtSettings();
     return {
       mode: src && typeof src.mode === 'string' ? src.mode : base.mode,
-      theme: src && typeof src.theme === 'string' ? src.theme : base.theme,
+      theme: src && ['gray','orange','blue','custom'].includes(src.theme) ? src.theme : base.theme,
+      customSectorColors: normalizeCustomSectorColors(src?.customSectorColors),
       rotation: src && Number.isFinite(+src.rotation) ? +src.rotation : base.rotation,
       sectorOpacity: src && typeof src.sectorOpacity === 'number' ? src.sectorOpacity : base.sectorOpacity,
       sectorOpacityPercent: src && Number.isFinite(+src.sectorOpacityPercent) ? +src.sectorOpacityPercent : base.sectorOpacityPercent,
@@ -2031,6 +2067,7 @@
     ensureCellCourts();
     courtMode.value = editorState.courtSettings.mode;
     courtTheme.value = editorState.courtSettings.theme;
+    syncCustomSectorControls();
     courtRotation.value = String(editorState.courtSettings.rotation);
     sectorOpacity.value = editorState.courtSettings.sectorOpacityPercent;
     sectorOpacityValue.textContent = `${sectorOpacity.value}%`;
@@ -2818,8 +2855,39 @@
     draw();
   });
 
+  function syncCustomSectorControls() {
+    const settings = editorState.courtSettings;
+    const visible = settings.theme === 'custom';
+    settings.customSectorColors = normalizeCustomSectorColors(settings.customSectorColors);
+    for (const [prefix,containerId] of [['custom','customCourtSectorColors'],['mCustom','mCustomCourtSectorColors']]) {
+      document.getElementById(containerId).hidden = !visible;
+      for (const [key,suffix] of [['outer','Outer'],['half','Half'],['center','Center']]) {
+        document.getElementById(prefix + 'Sector' + suffix).value = settings.customSectorColors[key];
+      }
+    }
+  }
+
+  for (const [key,suffix] of [['outer','Outer'],['half','Half'],['center','Center']]) {
+    for (const prefix of ['custom','mCustom']) {
+      const input = document.getElementById(prefix + 'Sector' + suffix);
+      const applyColor = (commitChange) => {
+        if (editorState.courtSettings.theme !== 'custom') return;
+        const value = input.value.toLowerCase();
+        if (!/^#[0-9a-f]{6}$/.test(value)) return;
+        editorState.courtSettings.customSectorColors[key] = value;
+        syncCustomSectorControls();
+        if (commitChange) commit();
+        else localDraft?.schedule();
+        draw();
+      };
+      input.addEventListener('input', () => applyColor(false));
+      input.addEventListener('change', () => applyColor(true));
+    }
+  }
+
   courtTheme.addEventListener('change', () => {
     editorState.courtSettings.theme = courtTheme.value;
+    syncCustomSectorControls();
     commit();
     draw();
   });
@@ -4164,7 +4232,7 @@
     makeDefaultCourtSettings,
     storyboardCells
   });
-  const { courtThemes } = courtRenderer;
+  const { courtThemes, resolveCourtTheme } = courtRenderer;
 
   const tools = window.HandballTools.createTools(editorState, {
     finalizePendingDrawing: () => interactions.finalizePendingDrawing(),
@@ -4275,7 +4343,7 @@
     sampledMultiPathPoints, offsetSampledPoints, sampledCurvePoints,
     bezierPoint, bezierTangent, objectSupportsLabel, getLabelPosition,
     sampledMidAndTangent,
-    getCourtSettings: () => editorState.courtSettings, courtThemes, courtRect
+    getCourtSettings: () => editorState.courtSettings, courtThemes, resolveCourtTheme, courtRect
   });
 
   // Selection handles remain part of the editor overlay, after object rendering.
@@ -4388,7 +4456,7 @@
   draw();
 })();
 
-  // ===== PWA / Service Worker v109 =====
+  // ===== PWA / Service Worker v110 =====
   // The installed Home-Screen app must not keep running an older cached editor.
   // Always check the service worker script from the network and reload once
   // when a newer worker takes control.
@@ -4399,7 +4467,7 @@
       if (swControllerReloaded) return;
       swControllerReloaded = true;
 
-      const reloadKey = 'handballtrainer-sw-v109-reload';
+      const reloadKey = 'handballtrainer-sw-v110-reload';
       if (sessionStorage.getItem(reloadKey) !== '1') {
         sessionStorage.setItem(reloadKey, '1');
         window.location.reload();
@@ -4418,7 +4486,7 @@
 
         // Explicitly check for an update at every app start.
         await registration.update();
-        console.info('[Handballtrainer] Service Worker v109 registration OK');
+        console.info('[Handballtrainer] Service Worker v110 registration OK');
       } catch (err) {
         console.warn('[Handballtrainer] Service Worker registration failed:', err);
       }

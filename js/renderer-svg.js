@@ -16,6 +16,7 @@
     sampledMidAndTangent,
     getCourtSettings,
     courtThemes,
+    resolveCourtTheme,
     courtRect
   }) {
     function svgArrowFromPoints(pts,size,col,filled=true) {
@@ -527,7 +528,7 @@
       const courtSettings = getCourtSettings();
       if (courtSettings.mode === 'none') return '';
 
-      const colors = courtThemes[courtSettings.theme] || courtThemes.gray;
+      const colors = resolveCourtTheme(courtSettings);
       const r = courtRect(courtSettings.mode);
       const rot = courtSettings.rotation || 0;
       const rcx = r.x + r.w / 2;

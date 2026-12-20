@@ -137,6 +137,21 @@
     .mobile-settings-grid .court-color-row input[type="text"] { width:100% !important; min-height:36px !important; }
     .mobile-settings-grid .court-color-row .court-rgb { grid-column:2/-1; }
   }
+  /* iOS may auto-zoom a focused form field smaller than 16px. */
+  @media (max-width:700px) {
+    .mobile-settings-sheet input[type="text"],
+    .mobile-settings-sheet input[type="number"],
+    .mobile-settings-sheet select,
+    .mobile-settings-sheet textarea,
+    .properties input[type="text"],
+    .properties input[type="number"],
+    .properties textarea { font-size:16px !important; }
+    #mCustomCourtPaletteFields .court-color-row input[type="text"] {
+      font-size:16px !important;
+      min-height:42px !important;
+    }
+    main.mobile-pan-active, main.mobile-pan-active canvas { cursor:grab; }
+  }
   .prop-row { margin:10px 0; }
   .prop-row label { display:block; font-size:12px; color:#444; margin-bottom:4px; }
   .prop-grid { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; }
@@ -213,7 +228,7 @@
 
   main {
     position:fixed;
-    inset:54px 0 76px 0;
+    inset:calc(54px + env(safe-area-inset-top, 0px)) 0 calc(76px + env(safe-area-inset-bottom, 0px)) 0;
     padding:0;
     overflow:auto;
     background:#e8e8e8;
@@ -245,7 +260,7 @@
     z-index:30;
     left:0;
     right:0;
-    bottom:0;
+    bottom:env(safe-area-inset-bottom, 0px);
     width:auto;
     height:76px;
     padding:8px 10px 10px;
@@ -302,7 +317,7 @@
     z-index:35;
     left:0;
     right:0;
-    top:0;
+    top:env(safe-area-inset-top, 0px);
     height:54px;
     padding:7px 9px;
     background:#fff;
@@ -347,7 +362,7 @@
     z-index:60;
     left:0;
     right:0;
-    bottom:76px;
+    bottom:calc(76px + env(safe-area-inset-bottom, 0px));
     top:auto;
     width:auto;
     max-height:64vh;
@@ -414,7 +429,7 @@
     z-index:45;
     left:8px;
     right:8px;
-    bottom:84px;
+    bottom:calc(84px + env(safe-area-inset-bottom, 0px));
     max-height:66vh;
     padding:12px;
     background:#fff;
@@ -432,7 +447,7 @@
     z-index:46;
     left:8px;
     right:8px;
-    bottom:84px;
+    bottom:calc(84px + env(safe-area-inset-bottom, 0px));
     max-height:76vh;
     background:#fff;
     border:1px solid #ccc;
@@ -1032,6 +1047,8 @@
   <button id="mobilePropsBtn" title="Objekteigenschaften">☰</button>
 </div>
 <div id="mobileBackdrop" class="mobile-backdrop"></div>
+<!-- Native iOS file selection must not focus a child of the hidden desktop header. -->
+<input id="customDesignFile" type="file" accept=".json,application/json" hidden>
 <div id="mobileToolSheet" class="tool-sheet">
   <div class="tool-sheet-header">
     <span id="mobileToolSheetTitle">Werkzeuge</span>
@@ -1043,7 +1060,7 @@
 
 <div id="mobileSettingsSheet" class="mobile-settings-sheet">
   <div class="tool-sheet-header">
-    <span>Einstellungen · v113</span>
+    <span>Einstellungen · v114</span>
     <button id="mobileSettingsClose" class="tool-sheet-close" aria-label="Schließen">×</button>
   </div>
 
@@ -1290,7 +1307,7 @@
     <button id="jsonLoadBtn">Projekt laden</button>
     <input id="jsonFile" type="file" accept=".json,application/json" hidden>
     <input id="logoFile" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" hidden>
-    <input id="customDesignFile" type="file" accept=".json,application/json" hidden>
+
   </div>
 
   <button id="supportHeaderBtn" class="support-header-btn" type="button"
@@ -1330,6 +1347,7 @@
     <button class="mobile-nav-btn" data-mobile-group="players"><span class="micon">△</span><span>Spieler</span></button>
     <button class="mobile-nav-btn" data-mobile-group="paths"><span class="micon">➜</span><span>Wege</span></button>
     <button class="mobile-nav-btn" data-mobile-group="other"><span class="micon">○</span><span>Mehr</span></button>
+    <button class="mobile-nav-btn" id="mobilePanBtn" type="button" aria-label="Ansicht mit einem Finger verschieben" aria-pressed="false" title="Ansicht verschieben"><span class="micon">✋</span><span>Ansicht</span></button>
   </div>
 
   <h3>Spieler / Trainer</h3>
@@ -3192,6 +3210,17 @@
       }
       commit();draw();
       status.textContent='Custom Design geladen: '+design.name;
+      if(window.matchMedia('(max-width:700px)').matches) {
+        // Drop the input focus left behind by iOS Files. Close the editor
+        // overlay and restore its fixed toolbar / initial vertical viewport.
+        if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+        mobile.closePanels();
+        requestAnimationFrame(()=>{
+          window.scrollTo(0,0);
+          const scroller=canvas.closest('main');
+          if(scroller)scroller.scrollTop=0;
+        });
+      }
     }catch(error){
       const message='Design konnte nicht geladen werden: '+error.message;
       setCustomDesignStatus(message);status.textContent=message;
@@ -4832,7 +4861,7 @@
   draw();
 })();
 
-  // ===== PWA / Service Worker v113 =====
+  // ===== PWA / Service Worker v114 =====
   // The installed Home-Screen app must not keep running an older cached editor.
   // Always check the service worker script from the network and reload once
   // when a newer worker takes control.
@@ -4843,7 +4872,7 @@
       if (swControllerReloaded) return;
       swControllerReloaded = true;
 
-      const reloadKey = 'handballtrainer-sw-v113-reload';
+      const reloadKey = 'handballtrainer-sw-v114-reload';
       if (sessionStorage.getItem(reloadKey) !== '1') {
         sessionStorage.setItem(reloadKey, '1');
         window.location.reload();
@@ -4862,7 +4891,7 @@
 
         // Explicitly check for an update at every app start.
         await registration.update();
-        console.info('[Handballtrainer] Service Worker v113 registration OK');
+        console.info('[Handballtrainer] Service Worker v114 registration OK');
       } catch (err) {
         console.warn('[Handballtrainer] Service Worker registration failed:', err);
       }

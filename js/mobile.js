@@ -7,6 +7,9 @@
     const gestureSurface = canvasScroller || deps.canvas;
 
     const touchPointers = new Map();
+    let panPointer=null;
+    let mousePanPointer=null;
+    editorState.mobilePanMode=false;
 
     function touchMidpoint() {
       const pts = Array.from(touchPointers.values());
@@ -84,6 +87,7 @@
       // turn the interaction into a pure viewport gesture.
       restoreTouchCheckpoint();
 
+      panPointer=null;
       editorState.touchGestureActive = true;
       editorState.touchGestureSuppressEditor = true;
       editorState.touchGestureStartDistance = distance;
@@ -137,6 +141,8 @@
 
     function resetTouchGestureState(forceEditorCleanup=false) {
       touchPointers.clear();
+      panPointer=null;
+      mousePanPointer=null;
       editorState.touchGestureActive = false;
       editorState.touchGestureSuppressEditor = false;
       editorState.touchGestureStartDistance = 0;
@@ -172,6 +178,8 @@
     function finishTouchPointer(e) {
       if (e.pointerType !== 'touch') return;
 
+      const wasPan=panPointer?.id===e.pointerId;
+      if(wasPan)panPointer=null;
       const wasGesture =
         editorState.touchGestureActive || editorState.touchGestureSuppressEditor;
 
@@ -194,7 +202,7 @@
           : 'Werkzeug: ' + (deps.typeNames[editorState.tool] || editorState.tool);
       }
 
-      if (wasGesture) {
+      if (wasGesture || wasPan) {
         e.preventDefault();
         e.stopImmediatePropagation();
       }
@@ -227,6 +235,17 @@
     const mobileSettingsClose = document.getElementById('mobileSettingsClose');
 
     const mobileSelectBtn = document.getElementById('mobileSelectBtn');
+    const mobilePanBtn = document.getElementById('mobilePanBtn');
+
+    function setMobilePanMode(enabled) {
+      editorState.mobilePanMode=!!enabled;
+      panPointer=null;
+      mousePanPointer=null;
+      mobilePanBtn?.classList.toggle('active',editorState.mobilePanMode);
+      mobilePanBtn?.setAttribute('aria-pressed',String(editorState.mobilePanMode));
+      canvasScroller?.classList.toggle('mobile-pan-active',editorState.mobilePanMode);
+      if(editorState.mobilePanMode)showMobileHint('Ansicht mit einem Finger verschieben');
+    }
 
     const mobileUndoBtn = document.getElementById('mobileUndoBtn');
 
@@ -271,11 +290,13 @@
       mobileBackdrop?.classList.remove('show');
       mobilePropsBtn?.classList.remove('active');
       document.querySelectorAll('.mobile-nav-btn').forEach(b => b.classList.remove('active'));
+      mobilePanBtn?.classList.toggle('active',editorState.mobilePanMode);
     }
 
     function openMobileToolGroup(name) {
       const group = mobileGroups[name];
       if (!group || !mobileToolSheetGrid) return;
+      setMobilePanMode(false);
 
       mobileProperties?.classList.remove('mobile-open');
       mobileSettingsSheet?.classList.remove('open');
@@ -420,6 +441,29 @@
 
       editorState.touchGestureCheckpoint = null;
 
+      // When view mode is active, one pointer pans even when it starts
+      // directly on the canvas. Do not select or edit any drawing object.
+      gestureSurface.addEventListener('pointerdown',e=>{
+        if(!editorState.mobilePanMode||e.pointerType==='touch'||!canvasScroller)return;
+        mousePanPointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+        try{gestureSurface.setPointerCapture(e.pointerId);}catch(_){}
+        e.preventDefault();e.stopImmediatePropagation();
+      },{capture:true});
+      gestureSurface.addEventListener('pointermove',e=>{
+        if(!mousePanPointer||e.pointerId!==mousePanPointer.id)return;
+        canvasScroller.scrollLeft+=mousePanPointer.x-e.clientX;
+        canvasScroller.scrollTop+=mousePanPointer.y-e.clientY;
+        mousePanPointer.x=e.clientX;mousePanPointer.y=e.clientY;
+        e.preventDefault();e.stopImmediatePropagation();
+      },{capture:true});
+      const finishMousePan=e=>{
+        if(!mousePanPointer||e.pointerId!==mousePanPointer.id)return;
+        mousePanPointer=null;
+        e.preventDefault();e.stopImmediatePropagation();
+      };
+      gestureSurface.addEventListener('pointerup',finishMousePan,{capture:true});
+      gestureSurface.addEventListener('pointercancel',finishMousePan,{capture:true});
+
       gestureSurface.addEventListener('pointerdown', e => {
         if (e.pointerType !== 'touch') return;
 
@@ -430,7 +474,8 @@
         }
 
         if (touchPointers.size === 0) {
-          editorState.touchGestureCheckpoint = captureTouchCheckpoint();
+          editorState.touchGestureCheckpoint=editorState.mobilePanMode
+            ? null : captureTouchCheckpoint();
         }
 
         touchPointers.set(e.pointerId, {
@@ -443,6 +488,12 @@
         // be retargeted to the canvas and accidentally continue a pending path.
         safeCaptureTouchPointer(e.pointerId,e.target === deps.canvas ? deps.canvas : gestureSurface);
 
+        if(editorState.mobilePanMode && touchPointers.size===1) {
+          panPointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
         if (touchPointers.size >= 2) {
           if (!editorState.touchGestureActive) beginTwoFingerGesture();
 
@@ -467,6 +518,12 @@
 
         if (editorState.touchGestureActive) {
           updateTwoFingerGesture();
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        } else if (editorState.mobilePanMode && panPointer?.id===e.pointerId && canvasScroller) {
+          canvasScroller.scrollLeft+=previous.x-e.clientX;
+          canvasScroller.scrollTop+=previous.y-e.clientY;
+          panPointer.x=e.clientX;panPointer.y=e.clientY;
           e.preventDefault();
           e.stopImmediatePropagation();
         } else if (editorState.touchGestureSuppressEditor) {
@@ -624,7 +681,14 @@
         );
       });
 
+      mobilePanBtn?.addEventListener('click',()=>{
+        const enabled=!editorState.mobilePanMode;
+        closeMobilePanels();
+        setMobilePanMode(enabled);
+      });
+
       mobileSelectBtn?.addEventListener('click', () => {
+        setMobilePanMode(false);
         deps.setTool('select');
         closeMobilePanels();
         showMobileHint('Auswahlmodus');
@@ -639,6 +703,7 @@
       updateMobileDeleteSelectionState();
 
       mobileMedia.addEventListener?.('change', () => {
+        setMobilePanMode(false);
         closeMobilePanels();
         deps.draw();
       });

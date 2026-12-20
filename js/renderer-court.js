@@ -41,7 +41,9 @@
       const safe = (value,defaultColor) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : defaultColor;
       const outer = safe(source.outer,fallback[0]);
       const half = safe(source.half,fallback[1]);
-      const center = safe(source.center,fallback[2]);
+      const legacyCenter=safe(source.center,fallback[2]);
+      const centerRight=safe(source.centerRight,legacyCenter);
+      const centerLeft=safe(source.centerLeft,legacyCenter);
       const base = courtThemes.gray;
       const defaults = {
         floor:base.floor,area:base.area,area2:base.area2,
@@ -58,7 +60,8 @@
       return {
         ...base,
         ...customColors,
-        sector:[outer,half,center,center,half,outer]
+        // Sector order: right outer -> right half -> right middle -> left middle -> left half -> left outer.
+        sector:[outer,half,centerRight,centerLeft,half,outer]
       };
     }
 

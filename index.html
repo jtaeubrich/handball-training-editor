@@ -90,6 +90,18 @@
   input[type="range"] { width:100%; }
   input[type="color"] { width:34px; height:30px; padding:1px; border:1px solid #aaa; border-radius:5px; }
 
+
+  .court-logo-panel { flex-shrink:0;position:relative;font-size:12px; }
+  .court-logo-panel summary { cursor:pointer;padding:7px 10px;border:1px solid #9faab5;border-radius:7px;background:#f8fafc;font-weight:650; }
+  .court-logo-controls { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px;background:#fff; }
+  header .court-logo-controls { position:absolute;z-index:35;top:calc(100% + 5px);right:0;width:310px;max-width:90vw;
+    max-height:65vh;overflow-y:auto;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 12px 25px #0002; }
+  .court-logo-controls label { display:grid;gap:4px;font-size:12px;min-width:0; }
+  .court-logo-controls input[type=range] { width:100%; }
+  .court-logo-controls .logo-wide { grid-column:1/-1; }
+  .court-logo-controls .logo-status { color:#64748b;font-size:11px; }
+  .court-logo-controls button { min-height:36px;font-size:12px; }
+  @media(max-width:700px) { .court-logo-controls { padding:8px 0; } }
   .court-custom-colors { position:relative; flex-shrink:0; font-size:12px; }
   .court-custom-colors[hidden] { display:none !important; }
   .court-custom-colors summary { cursor:pointer; border:1px solid #9faab5; border-radius:7px; background:#f8fafc; padding:7px 10px; font-weight:650; }
@@ -1023,7 +1035,7 @@
 
 <div id="mobileSettingsSheet" class="mobile-settings-sheet">
   <div class="tool-sheet-header">
-    <span>Einstellungen · v111</span>
+    <span>Einstellungen · v112</span>
     <button id="mobileSettingsClose" class="tool-sheet-close" aria-label="Schließen">×</button>
   </div>
 
@@ -1084,6 +1096,20 @@
           </div>
         </label>
         <label class="mobile-check-row"><input id="mGridVisible" type="checkbox"> Raster anzeigen</label>
+      </div>
+    </section>
+
+
+    <section class="mobile-settings-section" aria-label="Logo pro Storyboard-Feld">
+      <h4>Logo im Spielfeld</h4>
+      <div class="court-logo-controls" id="mCourtLogoControls">
+        <button id="mLogoUploadBtn" class="logo-wide" type="button">Logo laden / ersetzen</button>
+        <label>Größe <input id="mLogoSize" type="range" min="4" max="85" step="1" value="25"></label>
+        <label>Deckkraft <input id="mLogoOpacity" type="range" min="5" max="100" step="5" value="100"></label>
+        <label>Drehung <input id="mLogoRotation" type="range" min="-180" max="180" step="5" value="0"></label>
+        <button id="mLogoRemoveBtn" type="button" disabled>Logo entfernen</button>
+        <div class="logo-status logo-wide" id="mLogoStatus" role="status">Kein Logo in dieser Zelle</div>
+        <small class="logo-wide">Logo auf dem Feld mit einem Finger ziehen. Am rechten unteren Anfasser skalieren.</small>
       </div>
     </section>
 
@@ -1171,6 +1197,19 @@
       <summary>Feldfarben bearbeiten (HEX / RGB)</summary>
       <div class="court-palette-fields" id="customCourtPaletteFields"></div>
     </details>
+
+    <details class="court-logo-panel" id="courtLogoPanel">
+      <summary>Logo</summary>
+      <div class="court-logo-controls" id="courtLogoControls">
+        <button id="logoUploadBtn" class="logo-wide" type="button">Logo laden / ersetzen</button>
+        <label>Größe <input id="logoSize" type="range" min="4" max="85" step="1" value="25"></label>
+        <label>Deckkraft <input id="logoOpacity" type="range" min="5" max="100" step="5" value="100"></label>
+        <label>Drehung <input id="logoRotation" type="range" min="-180" max="180" step="5" value="0"></label>
+        <button id="logoRemoveBtn" type="button" disabled>Logo entfernen</button>
+        <div class="logo-status logo-wide" id="logoStatus" role="status">Kein Logo in dieser Zelle</div>
+        <small class="logo-wide">Logo im Spielfeld ziehen; am rechten unteren Anfasser skalieren.</small>
+      </div>
+    </details>
     <label class="small">Drehung
       <select id="courtRotation">
         <option value="0">0°</option>
@@ -1228,6 +1267,7 @@
     <button id="jsonSaveBtn">Projekt speichern</button>
     <button id="jsonLoadBtn">Projekt laden</button>
     <input id="jsonFile" type="file" accept=".json,application/json" hidden>
+    <input id="logoFile" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" hidden>
   </div>
 
   <button id="supportHeaderBtn" class="support-header-btn" type="button"
@@ -1929,9 +1969,12 @@
 <script src="./js/renderer-court.js"></script>
 <script src="./js/renderer-canvas.js"></script>
 <script src="./js/renderer-svg.js"></script>
+<script src="./js/court-logo.js"></script>
 <script>
 (() => {
   const editorState = {};
+  const courtLogoModel = window.HandballCourtLogo;
+  let logoController = null;
   let localDraft = null;
 
   const canvas = document.getElementById('c');
@@ -1959,7 +2002,9 @@
   const zoomOutBtn = document.getElementById('zoomOutBtn');
   const zoomInBtn = document.getElementById('zoomInBtn');
 
-  const defaultCustomSectorColors = Object.freeze({outer:'#d9e1ec',half:'#b9c6d9',center:'#f0f0f0'});
+  const defaultCustomSectorColors = Object.freeze({
+    outer:'#d9e1ec',half:'#b9c6d9',centerRight:'#f0f0f0',centerLeft:'#f0f0f0'
+  });
   const defaultCustomCourtColors = Object.freeze({
     floor:'#f7f7f7',area:'#9a9a9a',area2:'#d5d5d5',
     line:'#4f4f4f',sixLine:'#4f4f4f',nineLine:'#4f4f4f',
@@ -1971,7 +2016,8 @@
     {title:'Sektoren (jeweils links und rechts)',fields:[
       {suffix:'SectorOuter',key:'outer',label:'Außen (beide)',sector:true},
       {suffix:'SectorHalf',key:'half',label:'Halb (beide)',sector:true},
-      {suffix:'SectorCenter',key:'center',label:'Mitte (beide)',sector:true}
+      {suffix:'SectorCenterRight',key:'centerRight',label:'Mitte rechts',sector:true},
+      {suffix:'SectorCenterLeft',key:'centerLeft',label:'Mitte links',sector:true}
     ]},
     {title:'Spielfeldflächen',fields:[
       {suffix:'Floor',key:'floor',label:'Spielfeldboden'},
@@ -2004,7 +2050,14 @@
     return result;
   }
   function normalizeCustomSectorColors(colors) {
-    return normalizeColors(colors,defaultCustomSectorColors);
+    const source=colors&&typeof colors==='object'&&!Array.isArray(colors)?colors:{};
+    const legacy=typeof source.center==='string'&&/^#[0-9a-f]{6}$/i.test(source.center)
+      ? source.center.toLowerCase() : defaultCustomSectorColors.centerRight;
+    return normalizeColors({
+      outer:source.outer,half:source.half,
+      centerRight:source.centerRight ?? legacy,
+      centerLeft:source.centerLeft ?? legacy
+    },defaultCustomSectorColors);
   }
   function normalizeCustomCourtColors(colors) {
     return normalizeColors(colors,defaultCustomCourtColors);
@@ -2016,6 +2069,7 @@
       theme: 'gray',
       customSectorColors: normalizeCustomSectorColors(),
       customCourtColors: normalizeCustomCourtColors(),
+      logo:null,
       rotation: 0,
       sectorOpacity: 0.92,
       sectorOpacityPercent: 90,
@@ -2084,6 +2138,7 @@
       theme: src && ['gray','orange','blue','custom'].includes(src.theme) ? src.theme : base.theme,
       customSectorColors: normalizeCustomSectorColors(src?.customSectorColors),
       customCourtColors: normalizeCustomCourtColors(src?.customCourtColors),
+      logo:courtLogoModel.normalizeLogo(src?.logo),
       rotation: src && Number.isFinite(+src.rotation) ? +src.rotation : base.rotation,
       sectorOpacity: src && typeof src.sectorOpacity === 'number' ? src.sectorOpacity : base.sectorOpacity,
       sectorOpacityPercent: src && Number.isFinite(+src.sectorOpacityPercent) ? +src.sectorOpacityPercent : base.sectorOpacityPercent,
@@ -2124,6 +2179,7 @@
     courtMode.value = editorState.courtSettings.mode;
     courtTheme.value = editorState.courtSettings.theme;
     syncCustomSectorControls();
+    syncLogoControls();
     courtRotation.value = String(editorState.courtSettings.rotation);
     sectorOpacity.value = editorState.courtSettings.sectorOpacityPercent;
     sectorOpacityValue.textContent = `${sectorOpacity.value}%`;
@@ -2932,6 +2988,22 @@
     return field.sector ? settings.customSectorColors[field.key] : settings.customCourtColors[field.key];
   }
 
+  function syncLogoControls() {
+    const logo=editorState.courtSettings?.logo;
+    for(const prefix of ['', 'm']){
+      const id=suffix=>document.getElementById((prefix ? 'mLogo' : 'logo') + suffix);
+      for(const [suffix,prop,scale] of [['Size','size',100],['Opacity','opacity',100],['Rotation','rotation',1]]){
+        const input=id(suffix);
+        input.disabled=!logo;
+        input.value=String(logo?Math.round(logo[prop]*scale):suffix==='Size'?25:suffix==='Opacity'?100:0);
+      }
+      id('RemoveBtn').disabled=!logo;
+      id('Status').textContent=logo
+        ? 'Logo vorhanden · Zelle '+(editorState.layoutSettings.activeCell+1)
+        : 'Kein Logo in dieser Zelle';
+    }
+  }
+
   function syncCustomSectorControls(sourceInput=null) {
     const settings = editorState.courtSettings;
     const visible = settings.theme === 'custom';
@@ -3287,7 +3359,9 @@
     ctx.fillRect(0,0,canvas.width,canvas.height);
 
     drawStoryboardCourts(ctx);
+    logoController?.draw(ctx);
     editorState.objects.forEach((o,i) => drawObject(ctx,o,editorState.selectedIndices.has(i)));
+    logoController?.drawSelection(ctx);
     drawGroupRotationOverlay();
     drawSelectionRectOverlay();
     localDraft?.schedule();
@@ -4174,6 +4248,7 @@
 
   function exportSvg() {
     const content = editorState.objects.map((o,i) => svgRenderer.objectToSvg(o,i)).join('\n');
+    const logos = logoController?.toSvg() || '';
 
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg"
@@ -4181,6 +4256,7 @@
      viewBox="0 0 ${canvas.width} ${canvas.height}">
   <rect width="100%" height="100%" fill="white"/>
   ${svgRenderer.svgCourt()}
+  ${logos}
   ${content}
 </svg>`;
 
@@ -4192,7 +4268,9 @@
   }
 
   async function exportPng() {
+    await logoController?.waitForImages();
     const tmpSel = editorState.selected;
+    logoController?.setSelectionHidden(true);
     const tmpSelectedIndices = new Set(editorState.selectedIndices);
     clearSelection();
     draw();
@@ -4206,6 +4284,7 @@
     } finally {
       editorState.selected = tmpSel;
       editorState.selectedIndices = tmpSelectedIndices;
+      logoController?.setSelectionHidden(false);
       draw();
     }
   }
@@ -4284,6 +4363,7 @@
     resizeCanvasForStoryboard();
 
     clearSelection();
+    logoController?.select(-1);
     historyManager.reset(editorState.objects);
   }
 
@@ -4471,6 +4551,60 @@
     getCourtSettings: () => editorState.courtSettings, courtThemes, resolveCourtTheme, courtRect
   });
 
+
+  logoController = courtLogoModel.createCourtLogoController(editorState,{
+    canvas,storyboardCells,cellCourtRect,draw,commit,
+    setActiveCell,clearSelection,syncControls:syncLogoControls
+  });
+
+  // One logo per storyboard cell; uploading another replaces it only in that cell.
+  const logoFileInput=document.getElementById('logoFile');
+  for(const id of ['logoUploadBtn','mLogoUploadBtn']){
+    document.getElementById(id).addEventListener('click',()=>{
+      if(editorState.courtSettings.mode==='none'){
+        status.textContent='Bitte zuerst Halbfeld oder Ganzfeld auswählen.';
+        return;
+      }
+      logoFileInput.click();
+    });
+  }
+  logoFileInput.addEventListener('change',async event=>{
+    const file=event.target.files?.[0];
+    event.target.value='';
+    if(!file)return;
+    const targetIndex=editorState.layoutSettings.activeCell;
+    try{
+      const normalized=await logoController.importFile(file);
+      if(editorState.cellCourts[targetIndex]?.mode==='none')throw new Error('Das gewählte Feld ist nicht aktiv.');
+      editorState.cellCourts[targetIndex].logo=normalized;
+      logoController.select(targetIndex);
+      syncLogoControls();
+      commit();draw();
+      status.textContent='Logo geladen: '+file.name;
+    }catch(error){status.textContent=error.message||'Logo konnte nicht geladen werden.';}
+  });
+  for(const prefix of ['','m']){
+    document.getElementById((prefix ? 'mLogo' : 'logo')+'RemoveBtn').addEventListener('click',()=>{
+      if(!editorState.courtSettings.logo)return;
+      editorState.courtSettings.logo=null;
+      logoController.select(-1);
+      syncLogoControls();commit();draw();
+      status.textContent='Logo aus dieser Zelle entfernt';
+    });
+    for(const [suffix,key,scale] of [['Size','size',100],['Opacity','opacity',100],['Rotation','rotation',1]]){
+      const input=document.getElementById((prefix ? 'mLogo' : 'logo')+suffix);
+      const apply=save=>{
+        const logo=editorState.courtSettings.logo;
+        if(!logo)return;
+        logo[key]=Number(input.value)/scale;
+        syncLogoControls();draw();
+        if(save)commit();
+      };
+      input.addEventListener('input',()=>apply(false));
+      input.addEventListener('change',()=>apply(true));
+    }
+  }
+
   // Selection handles remain part of the editor overlay, after object rendering.
   function drawObject(c, o, isSelected) {
     canvasRenderer.drawObject(c, o);
@@ -4534,6 +4668,7 @@
   // Register touch capture handlers before normal pointer handlers.
   tools.install();
   mobile.install();
+  logoController.install();
   interactions.install();
 
   localDraft = window.HandballLocalDraft.createLocalDraft({
@@ -4581,7 +4716,7 @@
   draw();
 })();
 
-  // ===== PWA / Service Worker v111 =====
+  // ===== PWA / Service Worker v112 =====
   // The installed Home-Screen app must not keep running an older cached editor.
   // Always check the service worker script from the network and reload once
   // when a newer worker takes control.
@@ -4592,7 +4727,7 @@
       if (swControllerReloaded) return;
       swControllerReloaded = true;
 
-      const reloadKey = 'handballtrainer-sw-v111-reload';
+      const reloadKey = 'handballtrainer-sw-v112-reload';
       if (sessionStorage.getItem(reloadKey) !== '1') {
         sessionStorage.setItem(reloadKey, '1');
         window.location.reload();
@@ -4611,7 +4746,7 @@
 
         // Explicitly check for an update at every app start.
         await registration.update();
-        console.info('[Handballtrainer] Service Worker v111 registration OK');
+        console.info('[Handballtrainer] Service Worker v112 registration OK');
       } catch (err) {
         console.warn('[Handballtrainer] Service Worker registration failed:', err);
       }

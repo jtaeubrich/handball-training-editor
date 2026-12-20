@@ -1,4 +1,4 @@
-const VERSION = 'v111';
+const VERSION = 'v112';
 const STATIC_CACHE = `handballtrainer-static-${VERSION}`;
 const NAV_CACHE = `handballtrainer-nav-${VERSION}`;
 
@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   './js/interactions.js',
   './js/renderer-canvas.js',
   './js/renderer-svg.js',
+  './js/court-logo.js',
   './README.md',
   './icons/icon-192.png',
   './icons/icon-512.png',

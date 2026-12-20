@@ -2,8 +2,8 @@ const {test,expect} = require('@playwright/test');
 const {installRenderCapture} = require('./render-helpers.cjs');
 const {measureCourt} = require('./court-helpers.cjs');
 
-const colors = {outer:'#115577',half:'#eebb22',center:'#cc55aa'};
-const suffix = {outer:'Outer',half:'Half',center:'Center'};
+const colors = {outer:'#115577',half:'#eebb22',centerRight:'#cc55aa',centerLeft:'#4488cc'};
+const suffix = {outer:'Outer',half:'Half',centerRight:'CenterRight',centerLeft:'CenterLeft'};
 
 async function setColors(page,prefix='custom') {
   for(const [key,value] of Object.entries(colors)){
@@ -31,16 +31,16 @@ async function saveProject(page) {
   return page.evaluate(()=>window.__customSaved[0]);
 }
 
-test('Custom Design offers three mirrored sector colors in canvas and SVG', async({page})=>{
+test('Custom Design offers paired outer and half colors with independent central sectors in canvas and SVG', async({page})=>{
   await page.addInitScript(installRenderCapture);
   await page.goto('/');
   await expect(page.locator('#customCourtSectorColors')).toBeHidden();
   await page.locator('#courtTheme').selectOption('custom');
   await expect(page.locator('#customCourtSectorColors')).toBeVisible();
-  await expect(page.locator('#customCourtSectorColors input[id^="customSector"][type=color]')).toHaveCount(3);
-  await expect(page.locator('#customCourtSectorColors input[type=color]')).toHaveCount(17);
-  await expect(page.locator('#customCourtSectorColors input[data-format=hex]')).toHaveCount(17);
-  await expect(page.locator('#customCourtSectorColors input[data-format=rgb]')).toHaveCount(17);
+  await expect(page.locator('#customCourtSectorColors input[id^="customSector"][type=color]')).toHaveCount(4);
+  await expect(page.locator('#customCourtSectorColors input[type=color]')).toHaveCount(18);
+  await expect(page.locator('#customCourtSectorColors input[data-format=hex]')).toHaveCount(18);
+  await expect(page.locator('#customCourtSectorColors input[data-format=rgb]')).toHaveCount(18);
   await setColors(page);
   const stored=await saveProject(page);
   expect(stored.cellCourts[0].customSectorColors).toEqual(colors);
@@ -48,12 +48,12 @@ test('Custom Design offers three mirrored sector colors in canvas and SVG', asyn
   const fills=rendered.filter(x=>x[0]==='set'&&x[1]==='fillStyle').map(x=>x[2]);
   for(const value of Object.values(colors))expect(fills).toContain(value);
   const palette=await page.evaluate(()=>window.__renderers.court.resolveCourtTheme({
-    theme:'custom',customSectorColors:{outer:'#115577',half:'#eebb22',center:'#cc55aa'}
+    theme:'custom',customSectorColors:{outer:'#115577',half:'#eebb22',centerRight:'#cc55aa',centerLeft:'#4488cc'}
   }).sector);
-  expect(palette).toEqual([colors.outer,colors.half,colors.center,colors.center,colors.half,colors.outer]);
+  expect(palette).toEqual([colors.outer,colors.half,colors.centerRight,colors.centerLeft,colors.half,colors.outer]);
   const svg=await page.evaluate(()=>window.__renderers.svg.svgCourt());
-  for(const value of Object.values(colors))
-    expect((svg.match(new RegExp('fill="'+value+'"','g'))||[]).length).toBe(2);
+  for(const [key,value] of Object.entries(colors))
+    expect((svg.match(new RegExp('fill="'+value+'"','g'))||[]).length).toBe(key.startsWith('center')?1:2);
 });
 
 test('Custom colors are independent per storyboard cell and survive undo, redo and project import',async({page})=>{
@@ -129,7 +129,7 @@ test('Original presets are unchanged and invalid custom values are rejected when
   await expect(page.locator('#courtTheme')).toHaveValue('custom');
   const saved=await saveProject(page);
   expect(saved.court.customSectorColors).toEqual({
-    outer:'#d9e1ec',half:'#b9c6d9',center:'#112233'
+    outer:'#d9e1ec',half:'#b9c6d9',centerRight:'#112233',centerLeft:'#112233'
   });
 });
 
@@ -252,4 +252,41 @@ test('non-sector colors stay independent between storyboard cells, and survive i
   await expect(page.locator('#customAreaHex')).toHaveValue('#CC3300');
   await page.locator('#activeCellSelect').selectOption('0');
   await expect(page.locator('#customAreaHex')).toHaveValue('#336699');
+});
+
+test('middle sectors accept independent RGB/HEX and survive undo, redo, duplicate, import',async({page})=>{
+  await page.goto('/');
+  await page.locator('#layoutGrid').selectOption('2x1');
+  await page.locator('#courtTheme').selectOption('custom');
+  await page.locator('#customCourtSectorColors').evaluate(el=>el.open=true);
+  await page.locator('#customSectorCenterRightHex').fill('#AABBCC');
+  await page.locator('#customSectorCenterRightHex').press('Tab');
+  await page.locator('#customSectorCenterLeftRgb').fill('12, 34, 56');
+  await page.locator('#customSectorCenterLeftRgb').press('Tab');
+  await expect(page.locator('#customSectorCenterRightRgb')).toHaveValue('170, 187, 204');
+  await expect(page.locator('#customSectorCenterLeftHex')).toHaveValue('#0C2238');
+  const first=await saveProject(page);
+  expect(first.court.customSectorColors).toMatchObject({
+    centerRight:'#aabbcc',centerLeft:'#0c2238'
+  });
+  await page.locator('#duplicateCellBtn').click();
+  const copied=await saveProject(page);
+  expect(copied.cellCourts[1].customSectorColors).toEqual(copied.cellCourts[0].customSectorColors);
+  await page.locator('#customSectorCenterLeftHex').fill('#445566');
+  await page.locator('#customSectorCenterLeftHex').press('Tab');
+  await expect(page.locator('#customSectorCenterRightHex')).toHaveValue('#AABBCC');
+  await page.locator('#undoBtn').click();
+  await expect(page.locator('#customSectorCenterLeftHex')).toHaveValue('#0C2238');
+  await page.locator('#redoBtn').click();
+  await expect(page.locator('#customSectorCenterLeftHex')).toHaveValue('#445566');
+  const changed=await saveProject(page);
+  expect(changed.cellCourts[0].customSectorColors.centerLeft).toBe('#0c2238');
+  expect(changed.cellCourts[1].customSectorColors.centerLeft).toBe('#445566');
+  await page.locator('#jsonFile').setInputFiles({
+    name:'different-middle-sectors.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(changed))
+  });
+  await expect(page.locator('#customSectorCenterLeftHex')).toHaveValue('#445566');
+  await page.locator('#activeCellSelect').selectOption('0');
+  await expect(page.locator('#customSectorCenterLeftHex')).toHaveValue('#0C2238');
 });

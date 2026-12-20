@@ -138,6 +138,7 @@ test('one logo per storyboard cell, duplicate, replace, delete, undo/redo and pr
   expect(replaced.cellCourts[1].logo.src).not.toBe(first.cellCourts[0].logo.src);
   expect(replaced.cellCourts.filter(x=>x.logo)).toHaveLength(2);
 
+  await page.locator('#courtLogoPanel summary').click();
   await page.locator('#logoRemoveBtn').click();
   const removed=await project(page);
   expect(removed.cellCourts[1].logo).toBeNull();

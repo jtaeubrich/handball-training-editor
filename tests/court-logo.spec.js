@@ -254,6 +254,10 @@ for(const courtMode of ['half','full']){
     for(const key of Object.keys(snapshot))
       expect(afterDrag.cellCourts[0].logo[key],key).toBe(snapshot[key]);
 
+    // Close the logo popover before using the toolbar: its overlay covers
+    // the SVG/PNG buttons, as a real user would also observe.
+    await page.locator('#courtLogoPanel summary').click();
+    await expect(page.locator('#courtLogoPanel')).toHaveJSProperty('open',false);
     await page.evaluate(()=>{
       window.HandballExport.saveSvgText=(svg)=>{
         window.__fixedSvg=svg;
@@ -270,20 +274,24 @@ for(const courtMode of ['half','full']){
     await expect.poll(()=>page.evaluate(()=>window.__fixedPng?.startsWith('data:image/png;base64,')||false)).toBe(true);
     const visiblePng=await page.evaluate(()=>window.__fixedPng);
 
+    await page.locator('#courtLogoPanel summary').click();
     await page.locator('#logoVisible').uncheck();
     await expect(page.locator('#logoVisible')).not.toBeChecked();
     const invisible=await project(page);
     expect(invisible.cellCourts[0].logo).toMatchObject({locked:true,visible:false});
     expect(invisible.cellCourts[0].logo.src).toEqual(fixed.cellCourts[0].logo.src);
+    await page.locator('#courtLogoPanel summary').click();
     await page.locator('#svgBtn').click();
     expect(await page.evaluate(()=>window.__fixedSvg)).not.toContain('<image href="data:image/');
     await page.locator('#pngBtn').click();
     expect(await page.evaluate(()=>window.__fixedPng)).not.toBe(visiblePng);
 
+    await page.locator('#courtLogoPanel summary').click();
     await page.locator('#logoVisible').check();
     await expect(page.locator('#logoVisible')).toBeChecked();
     const shown=await project(page);
     expect(shown.cellCourts[0].logo).toMatchObject({locked:true,visible:true});
+    await page.locator('#courtLogoPanel summary').click();
     await page.locator('#svgBtn').click();
     expect(await page.evaluate(()=>window.__fixedSvg)).toContain('<image href="data:image/');
 

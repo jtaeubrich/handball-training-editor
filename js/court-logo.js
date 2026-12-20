@@ -24,7 +24,11 @@
       x:num(raw.x,0.5,0,1),y:num(raw.y,0.5,0,1),
       size:num(raw.size,0.25,0.04,0.85),
       rotation:num(raw.rotation,0,-360,360),
-      opacity:num(raw.opacity,1,0.05,1)
+      opacity:num(raw.opacity,1,0.05,1),
+      // Older drawings did not store these flags. Their logos are
+      // visible and fixed by default; newly uploaded logos enter placement.
+      visible:raw.visible!==false,
+      locked:raw.locked!==false
     };
   }
   function sanitizeSvg(text){
@@ -87,7 +91,7 @@
         canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
         canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
         const src=canvas.toDataURL('image/png');
-        if(src.length<=MAX_DATA_LENGTH)return normalizeLogo({src,aspect,x:.5,y:.5,size:.25,opacity:1,rotation:0});
+        if(src.length<=MAX_DATA_LENGTH)return normalizeLogo({src,aspect,x:.5,y:.5,size:.25,opacity:1,rotation:0,visible:true,locked:false});
         scale*=.72;
       }
       throw new Error('Das Logo ist auch nach Verkleinerung zu groß.');
@@ -130,7 +134,7 @@
       const cells=deps.storyboardCells();
       const cell=cells[index], settings=editorState.cellCourts[index];
       const logo=settings?.logo;
-      if(!cell||!logo||settings.mode==='none')return null;
+      if(!cell||!logo||logo.visible===false||settings.mode==='none')return null;
       const r=deps.cellCourtRect(settings.mode,settings.rotation,cell);
       const maxW=Math.max(5,Math.min(r.w*.85,r.h*.85*logo.aspect));
       const w=Math.min(r.w*logo.size,maxW), h=w/logo.aspect;
@@ -164,7 +168,7 @@
     function drawSelection(ctx){
       if(suppressSelection||editorState.tool!=='select'||selectedCell<0)return;
       const g=geometry(selectedCell);
-      if(!g)return;
+      if(!g||g.logo.locked)return;
       ctx.save();
       ctx.translate(g.cx,g.cy);
       ctx.rotate(g.angle*Math.PI/180);
@@ -184,7 +188,7 @@
       const cells=deps.storyboardCells();
       for(let index=cells.length-1;index>=0;index--){
         const g=geometry(index);
-        if(!g)continue;
+        if(!g||g.logo.locked)continue;
         if(selectedCell===index&&Math.hypot(p.x-g.handle.x,p.y-g.handle.y)<=16)
           return {index,type:'resize',g};
         const local=rotationPoint(p.x,p.y,g.cx,g.cy,-g.angle);
@@ -222,6 +226,7 @@
         if(!g){drag=null;return;}
         const p=pointFromEvent(e),local=localPoint(p,g);
         const logo=editorState.cellCourts[drag.index].logo;
+        if(!logo||logo.locked||logo.visible===false){drag=null;return;}
         if(drag.type==='move'){
           logo.x=(local.x-g.rect.x)/g.rect.w-drag.offsetX;
           logo.y=(local.y-g.rect.y)/g.rect.h-drag.offsetY;
@@ -266,11 +271,13 @@
       }).filter(Boolean).join('\n');
     }
     async function waitForImages(){
-      const tasks=editorState.cellCourts.filter(x=>x.logo).map(x=>imageFor(x.logo.src).promise);
+      const tasks=editorState.cellCourts.filter(x=>x.logo&&x.logo.visible!==false).map(x=>imageFor(x.logo.src).promise);
       await Promise.all(tasks);
     }
     function select(index){
-      selectedCell=index;deps.draw();
+      selectedCell=index;
+      if(index<0)drag=null;
+      deps.draw();
     }
     function setSelectionHidden(hidden){suppressSelection=hidden;deps.draw();}
     return {install,draw,drawSelection,toSvg,waitForImages,select,setSelectionHidden,

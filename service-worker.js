@@ -1,4 +1,4 @@
-const VERSION = 'v114';
+const VERSION = 'v115';
 const STATIC_CACHE = `handballtrainer-static-${VERSION}`;
 const NAV_CACHE = `handballtrainer-nav-${VERSION}`;
 

@@ -167,6 +167,10 @@ test('mobile upload and controls work, clean SVG is rasterized, invalid input is
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">'+
     '<script>alert("unsafe")</script><rect width="100" height="50" fill="#2773dd"/></svg>';
   await setLogoFile(page,Buffer.from(svg),'team-logo.svg','image/svg+xml');
+  await expect(page.locator('#mobileSettingsSheet')).not.toHaveClass(/open/);
+  // Upload opens the canvas to let the user position the logo. Reopen
+  // settings for size/opacity/rotation, locking and visibility.
+  await page.locator('#mobileSettingsBtn').click();
   const imported=await project(page);
   expect(imported.cellCourts[0].logo.src).toMatch(/^data:image\/png;base64,/);
   expect(imported.cellCourts[0].logo.aspect).toBeCloseTo(2);
@@ -174,7 +178,14 @@ test('mobile upload and controls work, clean SVG is rasterized, invalid input is
   await changeLogo(page,'#mLogoSize',35);
   await changeLogo(page,'#mLogoRotation',45);
   const modified=await project(page);
-  expect(modified.cellCourts[0].logo).toMatchObject({opacity:0.7,size:0.35,rotation:45});
+  expect(modified.cellCourts[0].logo).toMatchObject({opacity:0.7,size:0.35,rotation:45,locked:false,visible:true});
+  await page.locator('#mLogoLockBtn').click();
+  await expect(page.locator('#mLogoSize')).toBeDisabled();
+  await page.locator('#mLogoVisible').uncheck();
+  const hidden=await project(page);
+  expect(hidden.cellCourts[0].logo).toMatchObject({locked:true,visible:false});
+  await page.locator('#mLogoVisible').check();
+  await expect(page.locator('#mLogoVisible')).toBeChecked();
   await page.locator('#mLogoRemoveBtn').click();
   await expect(page.locator('#mLogoStatus')).toContainText('Kein Logo');
 
@@ -204,4 +215,141 @@ test('legacy projects without logos load and default to no logo',async({page})=>
   });
   const result=await project(page);
   expect(result.cellCourts[0].logo).toBeNull();
+});
+
+for(const courtMode of ['half','full']){
+  test(`logo is fixed and only visibility toggles in ${courtMode} court, including SVG/PNG and saved JSON`,async({page})=>{
+    await page.goto('/');
+    await page.locator('#courtMode').selectOption(courtMode);
+    const red=await png(page);
+    await setLogoFile(page,red);
+    const uploaded=await project(page);
+    expect(uploaded.cellCourts[0].logo).toMatchObject({
+      locked:false,visible:true,x:0.5,y:0.5,aspect:2
+    });
+
+    await page.locator('#courtLogoPanel summary').click();
+    await expect(page.locator('#logoLockBtn')).toHaveText('Position fixieren');
+    await page.locator('#logoLockBtn').click();
+    await expect(page.locator('#logoLockBtn')).toHaveText('Position erneut bearbeiten');
+    await expect(page.locator('#logoSize')).toBeDisabled();
+    await expect(page.locator('#logoOpacity')).toBeDisabled();
+    await expect(page.locator('#logoRotation')).toBeDisabled();
+    const fixed=await project(page);
+    expect(fixed.cellCourts[0].logo).toMatchObject({locked:true,visible:true});
+    const snapshot={
+      x:fixed.cellCourts[0].logo.x,
+      y:fixed.cellCourts[0].logo.y,
+      size:fixed.cellCourts[0].logo.size,
+      rotation:fixed.cellCourts[0].logo.rotation
+    };
+
+    const bounds=await page.locator('#c').boundingBox();
+    const x=bounds.x+bounds.width/2, y=bounds.y+bounds.height/2;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+55,y+25,{steps:5});
+    await page.mouse.up();
+    const afterDrag=await project(page);
+    for(const key of Object.keys(snapshot))
+      expect(afterDrag.cellCourts[0].logo[key],key).toBe(snapshot[key]);
+
+    await page.evaluate(()=>{
+      window.HandballExport.saveSvgText=(svg)=>{
+        window.__fixedSvg=svg;
+        return Promise.resolve({method:'download'});
+      };
+      window.HandballExport.saveCanvasPng=(canvas)=>{
+        window.__fixedPng=canvas.toDataURL('image/png');
+        return Promise.resolve({method:'download'});
+      };
+    });
+    await page.locator('#svgBtn').click();
+    expect(await page.evaluate(()=>window.__fixedSvg)).toContain('<image href="data:image/png;base64,');
+    await page.locator('#pngBtn').click();
+    await expect.poll(()=>page.evaluate(()=>window.__fixedPng?.startsWith('data:image/png;base64,')||false)).toBe(true);
+    const visiblePng=await page.evaluate(()=>window.__fixedPng);
+
+    await page.locator('#logoVisible').uncheck();
+    await expect(page.locator('#logoVisible')).not.toBeChecked();
+    const invisible=await project(page);
+    expect(invisible.cellCourts[0].logo).toMatchObject({locked:true,visible:false});
+    expect(invisible.cellCourts[0].logo.src).toEqual(fixed.cellCourts[0].logo.src);
+    await page.locator('#svgBtn').click();
+    expect(await page.evaluate(()=>window.__fixedSvg)).not.toContain('<image href="data:image/');
+    await page.locator('#pngBtn').click();
+    expect(await page.evaluate(()=>window.__fixedPng)).not.toBe(visiblePng);
+
+    await page.locator('#logoVisible').check();
+    await expect(page.locator('#logoVisible')).toBeChecked();
+    const shown=await project(page);
+    expect(shown.cellCourts[0].logo).toMatchObject({locked:true,visible:true});
+    await page.locator('#svgBtn').click();
+    expect(await page.evaluate(()=>window.__fixedSvg)).toContain('<image href="data:image/');
+
+    await page.locator('#jsonFile').setInputFiles({
+      name:'logo-fixed.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(invisible))
+    });
+    await expect(page.locator('#logoVisible')).not.toBeChecked();
+    await expect(page.locator('#logoLockBtn')).toHaveText('Position erneut bearbeiten');
+    const restored=await project(page);
+    expect(restored.cellCourts[0].logo).toMatchObject({locked:true,visible:false});
+    await page.locator('#undoBtn').click();
+    await expect(page.locator('#logoVisible')).not.toBeChecked();
+  });
+}
+
+test('logo can be deliberately unlocked for repositioning in settings, but not selected once fixed',async({page})=>{
+  await page.goto('/');
+  const red=await png(page);
+  await setLogoFile(page,red);
+  await page.locator('#courtLogoPanel summary').click();
+  await page.locator('#logoLockBtn').click();
+  await expect(page.locator('#logoSize')).toBeDisabled();
+  await page.locator('#logoLockBtn').click();
+  await expect(page.locator('#logoSize')).toBeEnabled();
+
+  const before=await project(page);
+  const c=await page.locator('#c').boundingBox();
+  const x=c.x+c.width/2,y=c.y+c.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+35,y+20,{steps:6});
+  await page.mouse.up();
+  const moved=await project(page);
+  expect(moved.cellCourts[0].logo.x).toBeGreaterThan(before.cellCourts[0].logo.x);
+  await page.locator('#logoLockBtn').click();
+  await expect(page.locator('#logoStatus')).toContainText('fixiert');
+  await page.locator('#logoVisible').uncheck();
+  const hidden=await project(page);
+  await page.locator('#undoBtn').click();
+  await expect(page.locator('#logoVisible')).toBeChecked();
+  const undone=await project(page);
+  expect(undone.cellCourts[0].logo).toMatchObject({locked:true,visible:true});
+  await page.locator('#redoBtn').click();
+  const redone=await project(page);
+  expect(redone.cellCourts[0].logo).toMatchObject({locked:true,visible:false});
+  expect(redone.cellCourts[0].logo.src).toEqual(hidden.cellCourts[0].logo.src);
+});
+
+test('legacy logo documents without visibility or lock flag load visible and protected',async({page})=>{
+  await page.goto('/');
+  const red=await png(page);
+  await setLogoFile(page,red);
+  const current=await project(page);
+  const legacy=JSON.parse(JSON.stringify(current));
+  delete legacy.cellCourts[0].logo.visible;
+  delete legacy.cellCourts[0].logo.locked;
+  delete legacy.court.logo.visible;
+  delete legacy.court.logo.locked;
+  await page.locator('#jsonFile').setInputFiles({
+    name:'legacy-logo.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(legacy))
+  });
+  const result=await project(page);
+  expect(result.cellCourts[0].logo).toMatchObject({visible:true,locked:true});
+  await page.locator('#courtLogoPanel summary').click();
+  await expect(page.locator('#logoVisible')).toBeChecked();
+  await expect(page.locator('#logoSize')).toBeDisabled();
 });

@@ -99,6 +99,12 @@
   .court-logo-controls label { display:grid;gap:4px;font-size:12px;min-width:0; }
   .court-logo-controls input[type=range] { width:100%; }
   .court-logo-controls .logo-wide { grid-column:1/-1; }
+  .court-logo-controls .logo-visible-row {
+    display:flex;flex-direction:row;align-items:center;gap:8px;
+    font-weight:650;font-size:13px;
+  }
+  .court-logo-controls .logo-visible-row input { width:20px;height:20px; }
+  .court-logo-controls button:disabled { opacity:.5;cursor:default; }
   .court-logo-controls .logo-status { color:#64748b;font-size:11px; }
   .court-logo-controls button { min-height:36px;font-size:12px; }
   @media(max-width:700px) { .court-logo-controls { padding:8px 0; } }
@@ -1060,7 +1066,7 @@
 
 <div id="mobileSettingsSheet" class="mobile-settings-sheet">
   <div class="tool-sheet-header">
-    <span>Einstellungen · v114</span>
+    <span>Einstellungen · v115</span>
     <button id="mobileSettingsClose" class="tool-sheet-close" aria-label="Schließen">×</button>
   </div>
 
@@ -1136,12 +1142,14 @@
       <h4>Logo im Spielfeld</h4>
       <div class="court-logo-controls" id="mCourtLogoControls">
         <button id="mLogoUploadBtn" class="logo-wide" type="button">Logo laden / ersetzen</button>
+        <label class="logo-visible-row logo-wide"><input id="mLogoVisible" type="checkbox" checked disabled> Logo anzeigen</label>
+        <button id="mLogoLockBtn" class="logo-wide" type="button" disabled>Position fixieren</button>
         <label>Größe <input id="mLogoSize" type="range" min="4" max="85" step="1" value="25"></label>
         <label>Deckkraft <input id="mLogoOpacity" type="range" min="5" max="100" step="5" value="100"></label>
         <label>Drehung <input id="mLogoRotation" type="range" min="-180" max="180" step="5" value="0"></label>
         <button id="mLogoRemoveBtn" type="button" disabled>Logo entfernen</button>
         <div class="logo-status logo-wide" id="mLogoStatus" role="status">Kein Logo in dieser Zelle</div>
-        <small class="logo-wide">Logo auf dem Feld mit einem Finger ziehen. Am rechten unteren Anfasser skalieren.</small>
+        <small class="logo-wide">Nach dem Platzieren „Position fixieren“ wählen. Danach ist das Logo in der Skizze nicht mehr auswählbar und nur über „Logo anzeigen“ ein-/ausblendbar. Eine neue Position lässt sich gezielt über die Einstellungen freigeben.</small>
       </div>
     </section>
 
@@ -1241,12 +1249,14 @@
       <summary>Logo</summary>
       <div class="court-logo-controls" id="courtLogoControls">
         <button id="logoUploadBtn" class="logo-wide" type="button">Logo laden / ersetzen</button>
+        <label class="logo-visible-row logo-wide"><input id="logoVisible" type="checkbox" checked disabled> Logo anzeigen</label>
+        <button id="logoLockBtn" class="logo-wide" type="button" disabled>Position fixieren</button>
         <label>Größe <input id="logoSize" type="range" min="4" max="85" step="1" value="25"></label>
         <label>Deckkraft <input id="logoOpacity" type="range" min="5" max="100" step="5" value="100"></label>
         <label>Drehung <input id="logoRotation" type="range" min="-180" max="180" step="5" value="0"></label>
         <button id="logoRemoveBtn" type="button" disabled>Logo entfernen</button>
         <div class="logo-status logo-wide" id="logoStatus" role="status">Kein Logo in dieser Zelle</div>
-        <small class="logo-wide">Logo im Spielfeld ziehen; am rechten unteren Anfasser skalieren.</small>
+        <small class="logo-wide">Logo platzieren und anschließend „Position fixieren“. Das fixierte Logo kann in der Skizze nicht mehr ausgewählt oder verändert werden. Sichtbarkeit nur über „Logo anzeigen“.</small>
       </div>
     </details>
     <label class="small">Drehung
@@ -3040,12 +3050,17 @@
       const id=suffix=>document.getElementById((prefix ? 'mLogo' : 'logo') + suffix);
       for(const [suffix,prop,scale] of [['Size','size',100],['Opacity','opacity',100],['Rotation','rotation',1]]){
         const input=id(suffix);
-        input.disabled=!logo;
+        input.disabled=!logo||logo.locked;
         input.value=String(logo?Math.round(logo[prop]*scale):suffix==='Size'?25:suffix==='Opacity'?100:0);
       }
+      id('Visible').disabled=!logo;
+      id('Visible').checked=!!logo&&logo.visible!==false;
+      id('LockBtn').disabled=!logo;
+      id('LockBtn').textContent=logo?.locked?'Position erneut bearbeiten':'Position fixieren';
       id('RemoveBtn').disabled=!logo;
       id('Status').textContent=logo
         ? 'Logo vorhanden · Zelle '+(editorState.layoutSettings.activeCell+1)
+          +(logo.visible===false?' · ausgeblendet':logo.locked?' · fixiert':' · positionierbar')
         : 'Kein Logo in dieser Zelle';
     }
   }
@@ -4722,14 +4737,50 @@
       const normalized=await logoController.importFile(file);
       if(editorState.cellCourts[targetIndex]?.mode==='none')throw new Error('Das gewählte Feld ist nicht aktiv.');
       editorState.cellCourts[targetIndex].logo=normalized;
+      setActiveCell(targetIndex,false);
+      // Start the initial placement session in Selection mode.
+      if(window.matchMedia('(max-width:700px)').matches) {
+        document.getElementById('mobileSelectBtn').click();
+      } else {
+        setTool('select');
+      }
       logoController.select(targetIndex);
       syncLogoControls();
       commit();draw();
-      status.textContent='Logo geladen: '+file.name;
+      status.textContent='Logo geladen: '+file.name+' · Position wählen und anschließend fixieren';
     }catch(error){status.textContent=error.message||'Logo konnte nicht geladen werden.';}
   });
   for(const prefix of ['','m']){
-    document.getElementById((prefix ? 'mLogo' : 'logo')+'RemoveBtn').addEventListener('click',()=>{
+    const logoId=suffix=>document.getElementById((prefix ? 'mLogo' : 'logo')+suffix);
+    logoId('Visible').addEventListener('change',event=>{
+      const logo=editorState.courtSettings.logo;
+      if(!logo)return;
+      logo.visible=event.target.checked;
+      if(!logo.visible)logoController.select(-1);
+      syncLogoControls();commit();draw();
+      status.textContent=logo.visible?'Logo eingeblendet':'Logo ausgeblendet';
+    });
+    logoId('LockBtn').addEventListener('click',()=>{
+      const logo=editorState.courtSettings.logo;
+      if(!logo)return;
+      logo.locked=!logo.locked;
+      if(logo.locked){
+        logoController.select(-1);
+      }else{
+        logo.visible=true;
+        if(window.matchMedia('(max-width:700px)').matches){
+          document.getElementById('mobileSelectBtn').click();
+        }else{
+          setTool('select');
+        }
+        logoController.select(editorState.layoutSettings.activeCell);
+      }
+      syncLogoControls();commit();draw();
+      status.textContent=logo.locked
+        ? 'Logo fixiert – in der Skizze nicht mehr auswählbar'
+        : 'Logo zur Positionierung freigegeben – anschließend fixieren';
+    });
+    logoId('RemoveBtn').addEventListener('click',()=>{
       if(!editorState.courtSettings.logo)return;
       editorState.courtSettings.logo=null;
       logoController.select(-1);
@@ -4740,7 +4791,7 @@
       const input=document.getElementById((prefix ? 'mLogo' : 'logo')+suffix);
       const apply=save=>{
         const logo=editorState.courtSettings.logo;
-        if(!logo)return;
+        if(!logo||logo.locked)return;
         logo[key]=Number(input.value)/scale;
         syncLogoControls();draw();
         if(save)commit();
@@ -4861,7 +4912,7 @@
   draw();
 })();
 
-  // ===== PWA / Service Worker v114 =====
+  // ===== PWA / Service Worker v115 =====
   // The installed Home-Screen app must not keep running an older cached editor.
   // Always check the service worker script from the network and reload once
   // when a newer worker takes control.
@@ -4872,7 +4923,7 @@
       if (swControllerReloaded) return;
       swControllerReloaded = true;
 
-      const reloadKey = 'handballtrainer-sw-v114-reload';
+      const reloadKey = 'handballtrainer-sw-v115-reload';
       if (sessionStorage.getItem(reloadKey) !== '1') {
         sessionStorage.setItem(reloadKey, '1');
         window.location.reload();
@@ -4891,7 +4942,7 @@
 
         // Explicitly check for an update at every app start.
         await registration.update();
-        console.info('[Handballtrainer] Service Worker v114 registration OK');
+        console.info('[Handballtrainer] Service Worker v115 registration OK');
       } catch (err) {
         console.warn('[Handballtrainer] Service Worker registration failed:', err);
       }
